@@ -1,0 +1,697 @@
+#%%
+do_training = False
+do_reconstruction = True
+do_testing = False
+
+if do_training:
+    print("TRAINING")
+elif do_reconstruction:
+    print("RECONSTRUCTION")
+elif do_testing:
+    print("TESTING")
+
+# base reanalysis for training or for providing weights for reconstruction
+REANALYSIS = "ERA5" # Options: "ERA5", "JRA55", "MERRA2", "NOAA_20CRv3"  
+EXP_ID = "v18"
+# the radiosondes or reanalysis equivalent of observations as inputs to reconstruction
+RECONSTRUCT_DATA = ["ERA5", "ERA5_fg", "JRA55", "JRA3Q", "MERRA2", "NOAA_20CRv3", "radiosonde"]
+# RECONSTRUCT_DATA = ["ERA5", "ERA5_fg", "JRA55", "JRA3Q", "MERRA2", "NOAA_20CRv3", "radiosonde"]
+# ["ERA5", "ERA5_fg", "JRA55", "JRA3Q", "MERRA2", "NOAA_20CRv3", "radiosonde"]
+
+K_FINE = 12
+K_COARSE = 12 
+RES_RATIO = 4
+N_SUBGRAPHS = 5 
+
+BATCH_SIZE = 1
+NUM_EPOCHS = 200
+
+LOG = False
+from pathlib import Path
+BASE_PATH = Path("/shared/mari/zaplotnikz/masked_ae")
+INPUTS = BASE_PATH / "inputs"
+OUTPUTS = BASE_PATH / "outputs"
+CHECKPOINTS = BASE_PATH / "checkpoints"
+WEIGHTS = BASE_PATH / "weights"
+GRAPH = BASE_PATH / "graph"
+
+# Ensure output directory exists
+output_dir = OUTPUTS / f"{REANALYSIS}_{EXP_ID}"
+output_dir.mkdir(parents=True, exist_ok=True)
+
+# --- Early Stopping Parameters ---
+patience = 10              # How many epochs to wait after last improvement
+min_delta = 0.0001         # Minimum change to be considered an improvement
+monitor_metric = 'val_loss' # We will monitor validation loss
+mode = 'min'               # We want to minimize validation loss
+
+# --- Initialize Early Stopping Tracking Variables ---
+best_val_loss = float('inf') # Initialize with a very high value since we're minimizing loss
+epochs_no_improve = 0
+early_stop_triggered = False
+
+use_amp = True # mixed precision training
+use_gradient_clipping = True
+use_compile = True
+
+# choose cuda device
+import torch
+#torch._inductor.config.realize_opcount_threshold = 100
+torch.cuda.empty_cache()
+
+import pandas as pd
+import numpy as np
+from scipy.spatial import cKDTree
+import matplotlib.pyplot as plt
+import subgraphs
+import time
+import os
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch_geometric.data import Data
+from torch_geometric.nn import GATConv, LayerNorm
+from sklearn.neighbors import BallTree
+from torch.utils.data import Dataset
+from torch_geometric.loader import DataLoader as GeoDataLoader
+from torch.optim.lr_scheduler import ReduceLROnPlateau
+from torch_geometric.utils import to_scipy_sparse_matrix, from_scipy_sparse_matrix
+import scipy.sparse as sp
+from torch.utils.checkpoint import checkpoint
+from torch.amp import autocast, GradScaler
+import importlib
+torch.set_float32_matmul_precision('high')
+from utilities import clean_state_dict
+
+# -----------------------------
+# CREATE or LOAD GRAPH EDGE INDEX
+# -----------------------------
+from subgraphs import build_multiscale_graph
+
+# input reduced gaussian grid, needed for graph construction
+grid_lats = np.load(INPUTS / "grid_lats.npy")
+grid_lons = np.load(INPUTS / "grid_lons.npy")
+
+if do_training:
+    print("Graph properties")
+    print("Short-edge connection: ", K_FINE)
+    print("Long-edge connection: ", K_COARSE)
+    print("Resolution ratio: ", RES_RATIO)
+    print("Number of subgraphs: ", N_SUBGRAPHS)
+    edge_index = build_multiscale_graph(grid_lats, grid_lons, \
+                                        k_fine=K_FINE, k_coarse=K_COARSE, res_ratio=RES_RATIO, n_subgraphs=N_SUBGRAPHS)
+    print("Graph construction finished.")
+    if LOG: print("Edge index:",edge_index.shape)
+    
+    torch.save(edge_index, GRAPH / f"{EXP_ID}_edge_index.pt")
+else:
+    # Load edge_index from file
+    edge_index = torch.load(GRAPH / f"{EXP_ID}_edge_index.pt")
+
+
+
+# -----------------------------
+# Prepare Input Features (Value, Lat, Lon, edges)
+# -----------------------------
+
+# Program
+#%%
+# load ERA5 data
+
+grid_levels = np.load(INPUTS / "grid_levels.npy")
+mean_vwind = np.load(INPUTS / "mean_vwind.npy")
+std_vwind = np.load(INPUTS / "std_vwind.npy")
+grid_lats = np.load(INPUTS / "grid_lats.npy")
+grid_lons = np.load(INPUTS / "grid_lons.npy")
+
+lat_tensor = torch.tensor(grid_lats/90., dtype=torch.float32)  # shape [N]
+lon_tensor = torch.tensor(grid_lons/180.-1, dtype=torch.float32)  # shape [N]
+
+
+# data for training and validation
+# all files capture 1979-2024, but the real values are only:
+# ERA5:  1979-2024
+# JRA55: 1979-2023
+# JRA3Q: 1979-2025
+# NOAA:  1979-2015
+# MERRA: 1980-2024
+values_path = INPUTS / f"{REANALYSIS}_values_N80.npy" 
+
+if REANALYSIS == "MERRA2":
+    masks_path = INPUTS / "masks_MERRA2.npy"
+    masks_orog_path = INPUTS / "masks_MERRA2_orog.npy"
+else:
+    masks_path = INPUTS / "masks.npy"
+
+nt0 = np.load(values_path, mmap_mode='r').shape[0]
+
+start_year = 1979
+end_year = 2024
+
+MONTHS_PER_YEAR = 12
+SAMPLES_PER_MONTH = 2  
+LEVELS = 13            
+samples_per_year = MONTHS_PER_YEAR * SAMPLES_PER_MONTH * LEVELS
+
+start_idx = (start_year - 1979) * samples_per_year
+end_idx = (end_year - 1979 + 1) * samples_per_year
+
+nt = end_idx - start_idx
+
+# Dataset splits
+n_train = int(0.8 * nt)
+n_val = int(0.13 * nt)
+n_test = nt - n_train - n_val
+
+train_idx = range(start_idx, start_idx + n_train)
+val_idx = range(start_idx + n_train, start_idx + n_train + n_val)
+test_idx = range(start_idx + n_train + n_val, end_idx)
+full_idx = range(nt0)
+
+from datasets import ReallyLazyGraphDataset
+
+if REANALYSIS == "MERRA2":
+    # Load masks for MERRA2
+    train_dataset = ReallyLazyGraphDataset(train_idx, values_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
+    val_dataset = ReallyLazyGraphDataset(val_idx, values_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
+    test_dataset = ReallyLazyGraphDataset(test_idx, values_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
+    all_dataset = ReallyLazyGraphDataset(full_idx, values_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
+    # radiosonde_dataset = ReallyLazyGraphDataset(full_idx, radiosonde_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
+    # reanalysis_an_dataset = ReallyLazyGraphDataset(full_idx, reanalysis_an_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
+else:
+    train_dataset = ReallyLazyGraphDataset(train_idx, values_path, lat_tensor, lon_tensor, masks_path)
+    val_dataset = ReallyLazyGraphDataset(val_idx, values_path, lat_tensor, lon_tensor, masks_path)
+    test_dataset = ReallyLazyGraphDataset(test_idx, values_path, lat_tensor, lon_tensor, masks_path)
+    all_dataset = ReallyLazyGraphDataset(full_idx, values_path, lat_tensor, lon_tensor, masks_path)
+    # radiosonde_dataset = ReallyLazyGraphDataset(full_idx, radiosonde_path, lat_tensor, lon_tensor, masks_path)
+    # reanalysis_an_dataset = ReallyLazyGraphDataset(full_idx, reanalysis_an_path, lat_tensor, lon_tensor, masks_path)
+
+train_loader = GeoDataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True,
+                             num_workers=4, pin_memory=True, persistent_workers=True)
+val_loader = GeoDataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False,
+                           num_workers=4, pin_memory=True, persistent_workers=True)
+test_loader = GeoDataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False,
+                            num_workers=4, pin_memory=True, persistent_workers=True)
+all_loader = GeoDataLoader(all_dataset, batch_size=BATCH_SIZE, shuffle=False,
+                           num_workers=4, pin_memory=True, persistent_workers=True)
+# radiosonde_loader = GeoDataLoader(radiosonde_dataset, batch_size=BATCH_SIZE, shuffle=False,
+#                                   num_workers=4, pin_memory=True, persistent_workers=True)
+# reanalysis_an_loader = GeoDataLoader(reanalysis_an_dataset, batch_size=BATCH_SIZE, shuffle=False,
+#                            num_workers=4, pin_memory=True, persistent_workers=True)
+
+
+
+#%%
+
+free_mem = [torch.cuda.mem_get_info(i)[0] for i in range(torch.cuda.device_count())]
+best_gpu = free_mem.index(max(free_mem))
+device = torch.device(f"cuda:{best_gpu}" if torch.cuda.is_available() else "cpu")
+print(device)
+
+edge_index = edge_index.to(device)
+
+
+HIDDEN_DIMS = [64, 64, 64] # encoder order
+LATENT_DIM = 64
+HEADS = 4
+GAT_DROPOUT = 0.1
+FEATURE_DROPOUT = 0.2
+LATENT_DROPOUT = 0.1
+LATENT_NOISE_STD = 0.05
+
+# model = UpgradedGraphAutoencoder_symmetric(in_dim=3, hidden_dim=64, num_layers=4, heads=1,log=False)
+import models7
+importlib.reload(models7)
+model = models7.ProgressiveGraphAutoencoder(in_dim=3, encoder_hidden_dims=HIDDEN_DIMS, decoder_hidden_dims=HIDDEN_DIMS[::-1], latent_dim=LATENT_DIM, out_dim=1,\
+                                        graph = edge_index, heads=HEADS, gat_dropout=GAT_DROPOUT, feature_dropout=FEATURE_DROPOUT, latent_dropout=LATENT_DROPOUT, latent_noise_std=LATENT_NOISE_STD, \
+                                            preserve_details=False, use_residuals=False).to(device)
+
+print(f"Training on {REANALYSIS} reanalysis data from {start_year} to {end_year}")
+print("Hidden dimensions:", HIDDEN_DIMS)
+print("Latent dimension:", LATENT_DIM)
+
+
+
+if do_training:
+    # -----------------------------
+    # Training Loop
+    # -----------------------------
+    # Initialize optimiser
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
+    # Initializse scheduler
+    scheduler = ReduceLROnPlateau(
+        optimizer,
+        mode='min',
+        factor=0.5,
+        patience=5,
+        cooldown=2,
+        min_lr=1e-6,
+    )
+    # Initialize GradScaler for AMP
+    if use_amp: 
+        scaler = GradScaler()
+
+    print("Start training.")
+    best_val_loss = float("inf")
+    resume_from = None#CHECKPOINTS / "JRA55_v15_epoch_state_26.pt" # Path to resume from, if needed
+    start_epoch = 0
+    end_epoch = NUM_EPOCHS
+
+    if resume_from:
+        epoch_state = torch.load(resume_from, map_location=device)
+
+        # Load the cleaned state_dict into your model
+        model.load_state_dict(clean_state_dict(epoch_state['model_state_dict']))
+        optimizer.load_state_dict(epoch_state['optimizer_state_dict'])
+        scheduler.load_state_dict(epoch_state['scheduler_state_dict'])
+        scaler.load_state_dict(epoch_state['scaler_state_dict'])
+        start_epoch = epoch_state['epoch'] + 1
+        print(f"Resumed from epoch {start_epoch}")
+
+    if use_compile:
+        model = torch.compile(model, mode='default')
+
+    for epoch in range(start_epoch, end_epoch):
+        # Clear cache before each epoch
+        # torch.cuda.empty_cache()
+        # torch.cuda.synchronize()
+        
+        if LOG:
+            initial_allocated_gb = torch.cuda.memory_allocated() / (1024**3)
+            initial_reserved_gb = torch.cuda.memory_reserved() / (1024**3) 
+            print(f"GPU memory BEFORE training loop: Allocated={initial_allocated_gb:.2f} GB, Reserved={initial_reserved_gb:.2f} GB")
+
+
+        start_time = time.time()
+        model.train()
+        train_loss = 0.0
+        for i,batch in enumerate(train_loader):
+            if LOG: print(f"Batch {i} - raw x shape: {batch.x.shape}")
+            # Memory state before moving batch to device
+            if LOG:
+                current_allocated_gb = torch.cuda.memory_allocated() / (1024**3)
+                current_reserved_gb = torch.cuda.memory_reserved() / (1024**3)
+                print(f"  Before batch.to(device): Allocated={current_allocated_gb:.2f} GB, Reserved={current_reserved_gb:.2f} GB")
+
+
+            batch = batch.to(device)
+            # Memory state before moving batch to device
+            if LOG:
+                current_allocated_gb = torch.cuda.memory_allocated() / (1024**3)
+                current_reserved_gb = torch.cuda.memory_reserved() / (1024**3)
+                print(f"  Before batch.to(device): Allocated={current_allocated_gb:.2f} GB, Reserved={current_reserved_gb:.2f} GB")
+
+                print(f"Batch {i} - x on device shape: {batch.x.shape}, Memory: {batch.x.element_size() * batch.x.numel() / (1024**2):.2f} MB")
+                print(f"Batch {i} - mask on device shape: {batch.mask.shape}, Memory: {batch.mask.element_size() * batch.mask.numel() / (1024**2):.2f} MB")
+            
+            with autocast(device_type='cuda'):
+                                
+                # Apply the mask: only calculate loss for masked nodes (i.e. masked parts of input and output)
+                if REANALYSIS == "MERRA2":
+                    # For MERRA2, we have a mask_orog mask
+                    pred = model(batch.x, batch.mask, batch.mask_orog)
+                    loss = F.mse_loss(pred[batch.mask & batch.mask_orog], batch.y[batch.mask & batch.mask_orog])
+                else:
+                    pred = model(batch.x, batch.mask)
+                    loss = F.mse_loss(pred[batch.mask], batch.y[batch.mask])
+
+            # Memory state after forward pass
+            if LOG:
+                current_allocated_gb = torch.cuda.memory_allocated() / (1024**3)
+                current_reserved_gb = torch.cuda.memory_reserved() / (1024**3)
+                print(f"  After forward pass: Allocated={current_allocated_gb:.2f} GB, Reserved={current_reserved_gb:.2f} GB")
+
+            optimizer.zero_grad()
+            if use_amp: 
+                scaler.scale(loss).backward()
+                if use_gradient_clipping: # Gradient clipping before step
+                    scaler.unscale_(optimizer)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                loss.backward()
+                optimizer.step()
+            
+
+            # Memory state after backward pass and optimizer step
+            if LOG:
+                current_allocated_gb = torch.cuda.memory_allocated() / (1024**3)
+                current_reserved_gb = torch.cuda.memory_reserved() / (1024**3)
+                print(f"  After backward+step: Allocated={current_allocated_gb:.2f} GB, Reserved={current_reserved_gb:.2f} GB")
+
+
+            train_loss += loss.item()
+
+            # clean up
+            del batch, pred, loss
+            if i % 10 == 0:
+                torch.cuda.empty_cache()
+
+            # Memory state after empty_cache
+            if LOG:
+                current_allocated_gb = torch.cuda.memory_allocated() / (1024**3)
+                current_reserved_gb = torch.cuda.memory_reserved() / (1024**3)
+                print(f"  After empty_cache: Allocated={current_allocated_gb:.2f} GB, Reserved={current_reserved_gb:.2f} GB")
+
+            # Add a break after a few batches to capture the pattern before OOM
+            # if i >= 5: # Monitor first 6 batches (0 to 5)
+            #     break
+
+        train_loss /= len(train_loader)
+
+        # Validation loss
+        model.eval()
+        val_loss = 0.0
+        with torch.no_grad():
+            for batch in val_loader:
+                batch = batch.to(device)
+                
+                if REANALYSIS == "MERRA2":
+                    # For MERRA2, we have a mask_orog mask
+                    pred = model(batch.x,  batch.mask, batch.mask_orog)
+                    loss = F.mse_loss(pred[batch.mask & batch.mask_orog], batch.y[batch.mask & batch.mask_orog])
+                else:
+                    pred = model(batch.x,  batch.mask)
+                    loss = F.mse_loss(pred[batch.mask], batch.y[batch.mask])
+                val_loss += loss.item()
+        val_loss /= len(val_loader)
+
+        # --- Early Stopping Logic ---
+        if mode == 'min':
+            if val_loss < best_val_loss - min_delta:
+                best_val_loss = val_loss
+                epochs_no_improve = 0
+                # Save the "best" model found so far
+                torch.save(model.state_dict(), WEIGHTS / f"{REANALYSIS}_best_model_{EXP_ID}.pt")
+                print(f"  Validation loss improved! Saving best model. Best Loss: {best_val_loss:.4f}")
+            else:
+                epochs_no_improve += 1
+                print(f"  Validation loss did not improve. Epochs without improvement: {epochs_no_improve}/{patience}")
+        elif mode == 'max':
+            pass 
+            # For metrics like ACC where higher is better
+            # if avg_val_accuracy > best_val_metric + min_delta: ...
+
+        if epochs_no_improve >= patience:
+            print(f"Early stopping triggered after {epoch+1} epochs. No improvement for {patience} consecutive epochs.")
+            early_stop_triggered = True
+            break # Exit the training loop
+
+        # Save epoch state
+        torch.save({
+            'epoch': epoch,
+            'model_state_dict': model.state_dict(),
+            'optimizer_state_dict': optimizer.state_dict(),
+            'scheduler_state_dict': scheduler.state_dict(),
+            'scaler_state_dict': scaler.state_dict(),
+            'val_loss': val_loss,
+            'best_val_loss': best_val_loss,
+            #'torch_rng_state': torch.random.get_rng_state(),
+            #'torch_cuda_rng_state': torch.cuda.get_rng_state_all(),
+        }, CHECKPOINTS / f"{REANALYSIS}_{EXP_ID}_epoch_state_{epoch}.pt")
+
+        epoch_duration = time.time() - start_time
+
+        # Step scheduler
+        scheduler.step(val_loss)
+        current_lr = scheduler.get_last_lr()[0]
+
+        print(f"Epoch {epoch:02d} | Train Loss: {train_loss:.4f} | Val Loss: {val_loss:.4f} "
+          f"| LR: {current_lr:.2e} | Time: {epoch_duration:.2f}s")
+
+    # --- After Training Loop ---
+    if early_stop_triggered:
+        print("Training concluded due to early stopping.")
+    else:
+        print("Training concluded after reaching maximum epochs.")
+    
+
+    # -----------------------------
+    # Final Evaluation on Test Set
+    # -----------------------------
+    model.eval()
+    test_loss = 0.0
+    with torch.no_grad():
+        for batch in test_loader:
+            batch = batch.to(device)
+            
+            if REANALYSIS == "MERRA2":
+                # For MERRA2, we have a mask_orog mask
+                pred = model(batch.x, batch.mask, batch.mask_orog)
+                loss = F.mse_loss(pred[batch.mask_orog], batch.y[batch.mask_orog])
+            else:
+                pred = model(batch.x, batch.mask)
+                loss = F.mse_loss(pred, batch.y)
+            
+            test_loss += loss.item()
+    test_loss /= len(test_loader)
+
+    print(f"\nTest Loss: {test_loss:.4f}")
+
+
+#%%
+if do_reconstruction:
+    # ---------------------------------
+    # Reconstruction of reanalyses and raidosonde
+    # ---------------------------------
+
+    best_epoch_state = torch.load(WEIGHTS / f"{REANALYSIS}_best_model_{EXP_ID}.pt", map_location=device)  # use the latest or best
+    model.load_state_dict(clean_state_dict(best_epoch_state))
+    model.eval()
+
+    tloss_array = np.zeros((len(RECONSTRUCT_DATA)))
+
+    for (j,input) in enumerate(RECONSTRUCT_DATA):
+        print(f"Reconstructing {input}")
+        # real values from 1979-2022
+        # reanalysis and radiosonde equivalents
+        if input == "radiosonde":
+            data_path = INPUTS / "radiosonde_values.npy" 
+        elif input == "ERA5_fg":
+            data_path = INPUTS / "ERA5_fg_values.npy"
+        else: 
+            data_path = INPUTS / f"{input}_an_values.npy"
+        
+        if REANALYSIS == "MERRA2":
+            dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
+        else:
+            dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path)
+
+        # initialise reconstructed data
+        reconstructed_data = np.zeros((nt, len(grid_lats)))
+    
+        n_dataset = len(dataset)
+        tloss = 0.0
+        with torch.no_grad():
+            for (i,sample) in enumerate(dataset):
+                if i % 1000 == 0:
+                    print(i," / ", n_dataset)
+                sample = sample.to(device)
+                # prediction
+                if REANALYSIS == "MERRA2":
+                    pred = model(sample.x, sample.mask, sample.mask_orog)
+                    loss = F.mse_loss(pred[sample.mask_orog], sample.y[sample.mask_orog])
+                else:   
+                    pred = model(sample.x, sample.mask)
+                    loss = F.mse_loss(pred, sample.y)
+                vwind_reconstructed = pred.cpu().numpy() * std_vwind + mean_vwind
+                reconstructed_data[i] = vwind_reconstructed
+                # evaluation
+                
+                tloss += loss.item()
+        tloss = tloss / n_dataset
+        tloss_array[j] = tloss
+
+        # postprocess the data
+        reconstructed_data = reconstructed_data.reshape(\
+            n_dataset//len(grid_levels), len(grid_levels), len(grid_lats))
+        np.save(output_dir / f"{input}_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy", reconstructed_data)
+
+    # print reconstruction losses
+    for (j,input) in enumerate(RECONSTRUCT_DATA):
+        val = np.sqrt(tloss_array[j])
+        print(f"{input} reconstruction RMSE from {REANALYSIS} reanalysis mapping: {val:.4f}")
+    
+    # save postprocessed fields
+    if "radiosonde" in RECONSTRUCT_DATA:
+        radiosonde_reconstruction = np.load(output_dir / f"radiosonde_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy")
+        for input in RECONSTRUCT_DATA:
+            if input == "radiosonde" or input == "ERA5_fg":
+                continue
+            reanalysis_an_vwind_reconstructed = np.load(output_dir / f"{input}_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy")
+            reanalysis_andep_vwind_reconstructed = radiosonde_reconstruction - reanalysis_an_vwind_reconstructed
+            np.save(output_dir / f"{input}_andep_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy", reanalysis_andep_vwind_reconstructed)
+            del(reanalysis_andep_vwind_reconstructed)
+            del(reanalysis_an_vwind_reconstructed)
+
+        if  input =="ERA5" and "ERA5_fg" in RECONSTRUCT_DATA:
+            reanalysis_fg_vwind_reconstructed = np.load(output_dir / f"ERA5_fg_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy")
+            reanalysis_an_vwind_reconstructed = np.load(output_dir / f"ERA5_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy")
+
+            reanalysis_ai_vwind_reconstructed = reanalysis_an_vwind_reconstructed - reanalysis_fg_vwind_reconstructed # analysis increments
+            np.save(output_dir / f"{input}_ai_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy", reanalysis_ai_vwind_reconstructed)
+            del(reanalysis_ai_vwind_reconstructed,reanalysis_an_vwind_reconstructed)
+            reanalysis_fgdep_vwind_reconstructed = radiosonde_reconstruction - reanalysis_fg_vwind_reconstructed # first guess departures (O-B)
+            np.save(output_dir / f"{input}_fgdep_vwind_reconstructed_basedon_{REANALYSIS}_mapping.npy", reanalysis_fgdep_vwind_reconstructed)
+            del(reanalysis_fgdep_vwind_reconstructed)
+    
+
+
+if do_testing:
+    best_epoch_state = torch.load(WEIGHTS / f"{REANALYSIS}_best_model_{EXP_ID}.pt", map_location=device)  # use the latest or best
+
+    model.load_state_dict(clean_state_dict(best_epoch_state))
+    model.eval()
+
+    # pick indices from test set
+    # reconstruct for January 1980
+    for test_num in range(12*13*2,12*13*2+13,5):
+        print("Test sample: ", test_num)
+
+        # ERA5
+        # Choose an example from your dataset (e.g. test set)
+        sample = reanalysis_an_dataset[test_num]
+        sample = sample.to(device)
+        
+        with torch.no_grad():
+            output = model(sample.x, sample.mask)
+
+        vwind_reconstructed = output.cpu().numpy() * std_vwind + mean_vwind
+        vwind_original = (all_dataset[test_num]).x[:, 0] * std_vwind + mean_vwind
+
+        unique_indices = (sample.mask.cpu().numpy() == False)
+
+        obs_lons = grid_lons[unique_indices]
+        obs_lats = grid_lats[unique_indices]
+
+        # radiosonde
+        sample_rad = radiosonde_dataset[test_num]
+        sample_rad = sample_rad.to(device)
+
+        with torch.no_grad():
+            output_rad = model(sample_rad.x, sample_rad.mask)
+
+        vwind_reconstructed_rad = output_rad.cpu().numpy() * std_vwind + mean_vwind
+        vwind_original_rad = sample_rad.x[:, 0].cpu().numpy() * std_vwind + mean_vwind
+        
+        
+        unique_indices_rad = (sample_rad.mask.cpu().numpy() == False)
+
+        obs_lons_rad = grid_lons[unique_indices_rad]
+        obs_lats_rad = grid_lats[unique_indices_rad]
+        
+
+
+        plt.figure(1, figsize=(12, 6))
+        plt.tricontourf(grid_lons, grid_lats, vwind_original[0], levels=np.arange(-12., 12.01, 2.), cmap='coolwarm')
+        plt.colorbar(label='m/s)')
+        plt.scatter(obs_lons, obs_lats,c='k', marker='o', s=5, label='Observations')
+        plt.xlabel('Longitude')
+        plt.ylabel('Latitude')
+        plt.title('Meridional Wind - original')
+        plt.savefig("/shared/mari/zaplotnikz/masked_ae/figs_{1}/{0}_{1}_orig_{2:02d}.png".format(EXP_ID,REANALYSIS,test_num), dpi=300)
+        plt.close()
+
+
+        plt.figure(2, figsize=(12, 6))
+        plt.tricontourf(grid_lons, grid_lats, vwind_reconstructed[0], levels=np.arange(-12., 12.01, 2.), cmap='coolwarm')
+        plt.colorbar(label='m/s)')
+        plt.scatter(obs_lons, obs_lats,c='k', marker='o', s=5, label='Observations')
+        plt.xlabel('Longitude')
+        plt.ylabel('Latitude')
+        plt.title(f'Meridional Wind - reconstructed from {REANALYSIS} points')
+        plt.savefig("/shared/mari/zaplotnikz/masked_ae/figs_{1}/{0}_{1}_recon_{2:02d}.png".format(EXP_ID,REANALYSIS,test_num), dpi=300)
+        plt.close()
+
+
+        plt.figure(3, figsize=(12, 6))
+        sc = plt.scatter(
+        obs_lons,
+        obs_lats,
+        c=vwind_original[0, unique_indices],
+        cmap='coolwarm',
+        vmin=-12, vmax=12,
+        s=30,  # size of the points
+        edgecolors='k',  # optional: black edge for visibility
+        linewidths=0.2     # optional: thin edge
+    )
+        plt.colorbar(label='m/s)')
+        plt.xlabel('Longitude')
+        plt.ylabel('Latitude')
+        plt.title(f'Meridional Wind - {REANALYSIS} input points')
+        plt.savefig("/shared/mari/zaplotnikz/masked_ae/figs_{1}/{0}_{1}_origpts_{2:02d}.png".format(EXP_ID,REANALYSIS,test_num), dpi=300)
+        plt.close()  
+
+
+        # Radiosonde
+        # plt.figure(4, figsize=(12, 6))
+        # plt.tricontourf(grid_lons, grid_lats, vwind_original_rad[0], levels=np.arange(-12., 12.01, 2.), cmap='coolwarm')
+        # plt.colorbar(label='m/s)')
+        # plt.scatter(obs_lons, obs_lats,c='k', marker='o', s=5, label='Observations')
+        # plt.xlabel('Longitude')
+        # plt.ylabel('Latitude')
+        # plt.title('Meridional Wind - original')
+        # plt.savefig("/shared/mari/zaplotnikz/masked_ae/figs_{1}/{0}_rad_from_{1}_orig_{2:02d}.png".format(EXP_ID,REANALYSIS,test_num), dpi=300)
+        # plt.close()
+
+        
+        plt.figure(5, figsize=(12, 6))
+        plt.tricontourf(grid_lons, grid_lats, vwind_reconstructed_rad[0], levels=np.arange(-12., 12.01, 2.), cmap='coolwarm')
+        plt.colorbar(label='m/s)')
+        plt.scatter(obs_lons, obs_lats,c='k', marker='o', s=5, label='Observations')
+        plt.xlabel('Longitude')
+        plt.ylabel('Latitude')
+        plt.title('Meridional Wind - reconstructed from radiosonde points')
+        plt.savefig("/shared/mari/zaplotnikz/masked_ae/figs_{1}/{0}_rad_from_{1}_recon_{2:02d}.png".format(EXP_ID,REANALYSIS,test_num), dpi=300)
+        plt.close()
+
+
+        plt.figure(6, figsize=(12, 6))
+        sc = plt.scatter(
+        obs_lons,
+        obs_lats,
+        c=vwind_original_rad[0, unique_indices_rad],
+        cmap='coolwarm',
+        vmin=-12, vmax=12,
+        s=30,  # size of the points
+        edgecolors='k',  # optional: black edge for visibility
+        linewidths=0.2     # optional: thin edge
+    )
+        plt.colorbar(label='m/s)')
+        plt.xlabel('Longitude')
+        plt.ylabel('Latitude')
+        plt.title('Meridional Wind - Radiosonde input points')
+        plt.savefig("/shared/mari/zaplotnikz/masked_ae/figs_{1}/{0}_rad_from_{1}_origpts_{2:02d}.png".format(EXP_ID,REANALYSIS,test_num), dpi=300)
+        plt.close()
+
+        # plt.figure(3, figsize=(12, 6))
+        # plt.tricontourf(grid_lons, grid_lats, vwind_reconstructed[0], levels=np.arange(-12., 12.01, 2.), cmap='coolwarm')
+        # plt.colorbar(label='m/s)')
+        # plt.scatter(obs_lons, obs_lats,c='k', marker='o', s=5, label='Observations')
+        # plt.xlabel('Longitude')
+        # plt.ylabel('Latitude')
+        # plt.title('Meridional Wind - reconstructed')
+        # plt.savefig("/shared/mari/zaplotnikz/masked_ae/vwind_reconstructed_mae6_rad.png", dpi=300)
+
+        
+
+
+    #     plt.figure(5, figsize=(12, 6))
+    #    # plt.tricontourf(grid_lons[unique_indices], grid_lats[unique_indices], vwind_reconstructed[0,unique_indices], levels=np.arange(-12., 12.01, 2.), cmap='coolwarm')
+    #     sc = plt.scatter(
+    #     obs_lons,
+    #     obs_lats,
+    #     c=vwind_original[0, unique_indices],
+    #     cmap='coolwarm',
+    #     vmin=-12, vmax=12,
+    #     s=30,  # size of the points
+    #     edgecolors='k',  # optional: black edge for visibility
+    #     linewidths=0.2     # optional: thin edge
+    # )
+    #     plt.colorbar(label='m/s)')
+    #     plt.xlabel('Longitude')
+    #     plt.ylabel('Latitude')
+    #     plt.title('Meridional Wind - radiosonde input points')
+    #     plt.savefig("/shared/mari/zaplotnikz/masked_ae/vwind_original_points_radiosonde.png", dpi=300)
