@@ -33,9 +33,9 @@ inputs = "/PATH/TO/INPUTS/"
 outputs = "/PATH/TO/OUTPUTS/"
 
 # Load your data
-grid_lats = np.load("grid_lats.npy")  # Shape: (35718,)
-grid_lons = np.load("grid_lons.npy")  # Shape: (35718,)
-grid_levels = np.load("grid_levels.npy")  # Shape: (13,)
+grid_lats = np.load("additional_files/grid_lats.npy")  # Shape: (35718,)
+grid_lons = np.load("additional_files/grid_lons.npy")  # Shape: (35718,)
+grid_levels = np.load("additional_files/grid_levels.npy")  # Shape: (13,)
 
 print(grid_lats)
 print(grid_lons)
@@ -71,16 +71,27 @@ data_an_recon_MERRA2 = np.load(source+outputs+"/"+reanalysis_mapping+"_v"+versio
 data_an_recon_NOAA = np.load(source+outputs+"/"+reanalysis_mapping+"_v"+version+"/NOAA_20CRv3_vwind_reconstructed_basedon_"+reanalysis_mapping+"_mapping.npy")
 data_an_recon_radiosondes = np.load(source+outputs+"/"+reanalysis_mapping+"_v"+version+"/radiosonde_vwind_reconstructed_basedon_"+reanalysis_mapping+"_mapping.npy")
 
-mean_vwind_ERA5 = np.load(source+inputs+"/mean_vwind_3d_ERA5.npy")
-mean_vwind_JRA3Q = np.load(source+inputs+"/mean_vwind_3d_JRA3Q.npy")
-mean_vwind_JRA55 = np.load(source+inputs+"/mean_vwind_3d_JRA55.npy")
-mean_vwind_MERRA2 = np.load(source+inputs+"/mean_vwind_3d_MERRA2.npy")
-mean_vwind_NOAA = np.load(source+inputs+"/mean_vwind_3d_NOAA_20CRv3.npy")
-std_vwind_ERA5 = np.load(source+inputs+"/std_vwind_3d_ERA5.npy")
-std_vwind_JRA3Q = np.load(source+inputs+"/std_vwind_3d_JRA3Q.npy")
-std_vwind_JRA55 = np.load(source+inputs+"/std_vwind_3d_JRA55.npy")
-std_vwind_MERRA2 = np.load(source+inputs+"/std_vwind_3d_MERRA2.npy")
-std_vwind_NOAA = np.load(source+inputs+"/std_vwind_3d_NOAA_20CRv3.npy")
+mean_vwind_ERA5 = np.load("additional_files/mean_vwind_3d_ERA5.npy")
+mean_vwind_JRA3Q = np.load("additional_files/mean_vwind_3d_JRA3Q.npy")
+mean_vwind_JRA55 = np.load("additional_files/mean_vwind_3d_JRA55.npy")
+mean_vwind_MERRA2 = np.load("additional_files/mean_vwind_3d_MERRA2.npy")
+mean_vwind_NOAA = np.load("additional_files/mean_vwind_3d_NOAA_20CRv3.npy")
+std_vwind_ERA5 = np.load("additional_files/std_vwind_3d_ERA5.npy")
+std_vwind_JRA3Q = np.load("additional_files/std_vwind_3d_JRA3Q.npy")
+std_vwind_JRA55 = np.load("additional_files/std_vwind_3d_JRA55.npy")
+std_vwind_MERRA2 = np.load("additional_files/std_vwind_3d_MERRA2.npy")
+std_vwind_NOAA = np.load("additional_files/std_vwind_3d_NOAA_20CRv3.npy")
+
+# mean_vwind_ERA5 = np.load(source+inputs+"/mean_vwind_3d_ERA5.npy")
+# mean_vwind_JRA3Q = np.load(source+inputs+"/mean_vwind_3d_JRA3Q.npy")
+# mean_vwind_JRA55 = np.load(source+inputs+"/mean_vwind_3d_JRA55.npy")
+# mean_vwind_MERRA2 = np.load(source+inputs+"/mean_vwind_3d_MERRA2.npy")
+# mean_vwind_NOAA = np.load(source+inputs+"/mean_vwind_3d_NOAA_20CRv3.npy")
+# std_vwind_ERA5 = np.load(source+inputs+"/std_vwind_3d_ERA5.npy")
+# std_vwind_JRA3Q = np.load(source+inputs+"/std_vwind_3d_JRA3Q.npy")
+# std_vwind_JRA55 = np.load(source+inputs+"/std_vwind_3d_JRA55.npy")
+# std_vwind_MERRA2 = np.load(source+inputs+"/std_vwind_3d_MERRA2.npy")
+# std_vwind_NOAA = np.load(source+inputs+"/std_vwind_3d_NOAA_20CRv3.npy")
 
 # Specify the directory name
 directory_name = reanalysis_mapping+"_trained_v"+version

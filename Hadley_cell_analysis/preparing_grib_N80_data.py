@@ -16,9 +16,9 @@ print("Start of reading, computation and writing data: "+ctime())
 
 t1 = time.time()
 
-pressure = np.load("/home/pikovnik/doktorat/inkrementi_analize/observation_departures/masked_AE_N80_based/grid_levels.npy")
-lat = np.load("/home/pikovnik/doktorat/inkrementi_analize/observation_departures/masked_AE_N80_based/grid_lats.npy")
-lon = np.load("/home/pikovnik/doktorat/inkrementi_analize/observation_departures/masked_AE_N80_based/grid_lons.npy")
+pressure = np.load("additional_files/grid_levels.npy")
+lat = np.load("additional_files/grid_lats.npy")
+lon = np.load("additional_files/grid_lons.npy")
 time_steps = pd.date_range(start="1979-01-01 00:00:00", end="2024-12-01 12:00:00", freq="12H").to_numpy()
 
 print(pressure)

@@ -1280,8 +1280,8 @@ for m in range(46):
         _lat_ = np.load("latitude_increments.npy")
         level = np.load("pressure_increments.npy")
         MAE_levels = np.array([1000, 925, 850, 700, 500, 400, 300, 250, 200, 150, 100, 70, 50])#np.load("pressure_levels_ERA5_masked_AE.npy")
-        grid_lats = np.load("grid_lats.npy")
-        grid_lons = np.load("grid_lons.npy")
+        grid_lats = np.load("additional_files/grid_lats.npy")
+        grid_lons = np.load("additional_files/grid_lons.npy")
         
         pressure_ERA5[:] = level[:]
         lat_ERA5[:] = _lat_[:]

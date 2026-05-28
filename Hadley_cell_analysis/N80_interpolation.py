@@ -14,13 +14,13 @@ data_grid_lats_mod = data_grid_lats[::-1]
 
 data_mod = data[:, :, ::-1, :]
 
-grid_lats_N80 = np.load("grid_lats.npy")
-grid_lons_N80 = np.load("grid_lons.npy")
+grid_lats_N80 = np.load("additional_files/grid_lats.npy")
+grid_lons_N80 = np.load("additional_files/grid_lons.npy")
 
 #mean_vwind = np.load("mean_vwind.npy")
 #std_vwind = np.load("std_vwind.npy")
-mean_vwind = np.load(f"mean_vwind_3d_{reanalysis}.npy")
-std_vwind = np.load(f"std_vwind_3d_{reanalysis}.npy")
+mean_vwind = np.load(f"additional_files/mean_vwind_3d_{reanalysis}.npy")
+std_vwind = np.load(f"additional_files/std_vwind_3d_{reanalysis}.npy")
 
 print(mean_vwind.shape, std_vwind.shape)
 print(data.shape)
