@@ -7,7 +7,7 @@ import os
 print(os.getcwd())
 
 # load ERA5 data
-ds = xr.load_dataset("/shared/mari/zaplotnikz/masked_ae/data/data.grib", engine="cfgrib")
+ds = xr.load_dataset("./data.grib", engine="cfgrib")
 grid_lats = ds.latitude.values
 grid_lons = ds.longitude.values
 grid_levels = ds.isobaricInhPa.values

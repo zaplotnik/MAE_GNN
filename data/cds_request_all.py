@@ -5,6 +5,7 @@ request = {
     "product_type": ["monthly_averaged_reanalysis_by_hour_of_day"],
     "variable": ["geopotential","u_component_of_wind","v_component_of_wind","temperature","specific_humidity"],
     "pressure_level": [
+        "10", "20", "30",
         "50", "70", "100",
         "150", "200", "250",
         "300", "400", "500",

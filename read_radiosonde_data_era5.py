@@ -68,7 +68,7 @@ def find_unique_grid_mapping(station_lats, station_lons, grid_lats, grid_lons):
 
 #%%
 # read full radiosonde data
-file = pd.read_fwf('/shared/mari/zaplotnikz/masked_ae/inputs/observations_departures_increments_ERA5_meridional_wind_monthly_1979_2024.txt')
+file = pd.read_fwf('./masked_ae/inputs/observations_departures_increments_ERA5_meridional_wind_monthly_1979_2024.txt')
 station_np = np.asarray(file)
 # Convert longitudes from [-180, 180] to [0, 360]
 station_np[:,5] = np.where(station_np[:,5] < 0, station_np[:,5] + 360, station_np[:,5])
