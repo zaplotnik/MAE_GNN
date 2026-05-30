@@ -1,4 +1,4 @@
-# MAE_GNN
+# Masked autoencoder - graph neural network
 This is the shared repository for the MAE-GNN reconstructions from radiosonde observations and for the study Pikovnik and Zaplotnik, 2026: Radiosonde-constrained reconstructions reveal a weakening Northern Hadley circulation (available at https://arxiv.org/abs/2503.05331)
 
 For inquiries about the MAE-GNN reconstructions, contact ziga.zaplotnik@ecmwf.int
