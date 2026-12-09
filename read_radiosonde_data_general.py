@@ -6,8 +6,9 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 import sys
 
-reanalysis = sys.argv[1]
-filename = sys.argv[2]
+inputs = "inputs_vscaled_3d2" #"inputs"
+reanalysis = "CESM2"
+filename = "climate_model_observations_CESM2_meridional_wind_monthly_1979_2024.txt"
 
 compute_mask = True
 
@@ -74,7 +75,7 @@ def find_unique_grid_mapping(station_lats, station_lons, grid_lats, grid_lons):
 
 #%%
 # read full radiosonde data
-file = pd.read_fwf(f'./inputs/{filename}')
+file = pd.read_fwf(f'./{inputs}/{filename}')
 station_np = np.asarray(file)
 # Convert longitudes from [-180, 180] to [0, 360]
 station_np[:,5] = np.where(station_np[:,5] < 0, station_np[:,5] + 360, station_np[:,5])
@@ -84,9 +85,9 @@ station_levels = station_np[:, 3].astype(float)
 
 #%%
 # load some ERA5 data
-grid_lats = np.load("inputs/grid_lats.npy")
-grid_lons = np.load("inputs/grid_lons.npy")
-grid_levels = np.load("inputs/grid_levels.npy")
+grid_lats = np.load(f"{inputs}/grid_lats.npy")
+grid_lons = np.load(f"{inputs}/grid_lons.npy")
+grid_levels = np.load(f"{inputs}/grid_levels.npy")
 
 # compute intersection of levels
 common_levels = np.intersect1d(grid_levels, station_levels)[::-1]
@@ -151,13 +152,13 @@ reanalysis_an_values2 = reanalysis_an_values.reshape(-1, reanalysis_an_values.sh
 del(reanalysis_an_values)
 
 
-mean_vwind = np.load("inputs/mean_vwind.npy")
-std_vwind = np.load("inputs/std_vwind.npy")
+mean_vwind = np.load(f"{inputs}/mean_vwind.npy")
+std_vwind = np.load(f"{inputs}/std_vwind.npy")
 reanalysis_an_values2 = (reanalysis_an_values2 - mean_vwind)/std_vwind
 
 #%%
 # save the results
-np.save(f"inputs/{reanalysis}_an_values.npy",reanalysis_an_values2)
+np.save(f"{inputs}/{reanalysis}_an_values.npy",reanalysis_an_values2)
 if compute_mask:
-    np.save(f"inputs/masks.npy",masks2)
-    # np.save(f"inputs/masks_{reanalysis}.npy",masks2)
+    np.save(f"{inputs}/masks.npy",masks2)
+    # np.save(f"{inputs}/masks_{reanalysis}.npy",masks2)

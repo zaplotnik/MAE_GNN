@@ -36,25 +36,26 @@ from scipy.interpolate import RegularGridInterpolator
 
 #%%
 
-reanalysis = "MERRA2"
+reanalysis = "CESM2"#"MERRA2"
+inputs = "inputs_vscaled_3d2" #"inputs"
 
-data = np.load(f"inputs/meridional_wind_{reanalysis}_analysis_1979_2024_monthly_means.npy")
+data = np.load(f"{inputs}/meridional_wind_{reanalysis}_1979_2024_monthly_means.npy")
 # Wrap longitude: duplicate the first column at lon+360 to close the periodic boundary
 data = np.concatenate((data,data[:,:,:,0:1]),axis=-1)
 
 #%%
-data_grid_lats = np.load(f"inputs/{reanalysis}_latitudes.npy")
-data_grid_lons = np.load(f"inputs/{reanalysis}_longitudes.npy")
+data_grid_lats = np.load(f"{inputs}/{reanalysis}_latitudes.npy")
+data_grid_lons = np.load(f"{inputs}/{reanalysis}_longitudes.npy")
 data_grid_lons = np.concatenate((data_grid_lons,data_grid_lons[0:1]+360.))
 
 # %%
 # Target: ERA5 N80 reduced Gaussian grid (35718 unstructured nodes)
-grid_lats_N80 = np.load("inputs/grid_lats.npy")
-grid_lons_N80 = np.load("inputs/grid_lons.npy")
+grid_lats_N80 = np.load(f"{inputs}/grid_lats.npy")
+grid_lons_N80 = np.load(f"{inputs}/grid_lons.npy")
 
 # ERA5 standardisation statistics, shape (1, n_nodes)
-mean_v_wind = np.load(f"inputs/mean_vwind.npy")
-std_v_wind = np.load(f"inputs/std_vwind.npy")
+mean_v_wind = np.load(f"{inputs}/mean_vwind.npy")
+std_v_wind = np.load(f"{inputs}/std_vwind.npy")
 
 #%%
 # Interpolate each (time, level) slice from the regular source grid to N80 nodes
@@ -72,10 +73,10 @@ for t in range(data.shape[0]):
 data_values = (data_values - mean_v_wind) / std_v_wind
 
 # %%
-np.save(f"inputs/{reanalysis}_values_N80.npy", data_values)
+np.save(f"{inputs}/{reanalysis}_values_N80.npy", data_values)
 
 
 # %% MERRA2 assigns large fill values to grid points below orography; mask them out before training
-if reanalysis == "MERRA2":
+if reanalysis == "MERRA2" or reanalysis == "CESM2":
     filter_orog = (data_values<50)
-    np.save(f"inputs/masks_{reanalysis}_orog.npy",filter_orog)
+    np.save(f"{inputs}/masks_{reanalysis}_orog.npy",filter_orog)

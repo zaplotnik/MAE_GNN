@@ -17,6 +17,7 @@ parser.add_argument("--end_year", type=int, default=2024, help="End year for dat
 parser.add_argument("--frac", type=float, default=0.0, help="Fraction of observed stations to remove (bootstrapping only)")
 parser.add_argument("--seed", type=int, default=None, help="Random seed for station removal (bootstrapping only)")
 parser.add_argument("--ref_level", type=int, default=None, help="Level index (0-based) used to define observed stations and Voronoi weights (bootstrapping only)")
+parser.add_argument("--indopac_amp", type=float, default=0.0, help="Amplitude of Gaussian boost of removal weights in the Indo-Pacific; 0 = no boost (bootstrapping only)")
 
 args = parser.parse_args()
 
@@ -31,13 +32,14 @@ end_year = args.end_year
 frac = args.frac
 seed = args.seed
 ref_level = args.ref_level
+indopac_amp = args.indopac_amp
 
 print(f"Running experiment {EXP_ID}")
 print(f"Using reanalysis: {REANALYSIS}")
 print(f"Do training: {do_training}")
 print(f"Do reconstruction: {do_reconstruction}")
 if do_bootstrapping:
-    print(f"...with bootstrapping: {do_bootstrapping}, frac={frac}, seed={seed}")
+    print(f"...with bootstrapping: {do_bootstrapping}, frac={frac}, seed={seed}, indopac_amp={indopac_amp}")
 # your core logic here...
 
 #%%
@@ -191,6 +193,9 @@ values_path = INPUTS / f"{REANALYSIS}_values_N80.npy"
 if REANALYSIS == "MERRA2":
     masks_path = INPUTS / "masks_MERRA2.npy"
     masks_orog_path = INPUTS / "masks_MERRA2_orog.npy"
+elif REANALYSIS == "CESM2":
+    masks_path = INPUTS / "masks_CESM2.npy"
+    masks_orog_path = INPUTS / "masks_CESM2_orog.npy"
 else:
     masks_path = INPUTS / "masks.npy"
 
@@ -221,7 +226,7 @@ full_idx = range(nt0)
 
 from datasets import ReallyLazyGraphDataset
 
-if REANALYSIS == "MERRA2":
+if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
     # Load masks for MERRA2
     train_dataset = ReallyLazyGraphDataset(train_idx, values_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
     val_dataset = ReallyLazyGraphDataset(val_idx, values_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
@@ -255,7 +260,9 @@ scalers = {
     "JRA55_values_N80.npy": "JRA55",
     "NOAA_20CRv3_an_values.npy": "NOAA_20CRv3",
     "NOAA_20CRv3_values_N80.npy": "NOAA_20CRv3",
-    "radiosonde_values.npy": "ERA5"
+    "radiosonde_values.npy": "ERA5",
+    "CESM2_an_values.npy": "CESM2",
+    "CESM2_values_N80.npy": "CESM2",
 }
 
 
@@ -367,7 +374,7 @@ if do_training:
             with autocast(device_type='cuda'):
                                 
                 # Apply the mask: only calculate loss for masked nodes (i.e. masked parts of input and output)
-                if REANALYSIS == "MERRA2":
+                if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
                     # For MERRA2, we have a mask_orog mask
                     pred = model(batch.x, batch.mask, batch.mask_orog)
                     loss = F.mse_loss(pred[batch.mask & batch.mask_orog], batch.y[batch.mask & batch.mask_orog])
@@ -427,7 +434,7 @@ if do_training:
             for batch in val_loader:
                 batch = batch.to(device)
                 
-                if REANALYSIS == "MERRA2":
+                if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
                     # For MERRA2, we have a mask_orog mask
                     pred = model(batch.x,  batch.mask, batch.mask_orog)
                     loss = F.mse_loss(pred[batch.mask & batch.mask_orog], batch.y[batch.mask & batch.mask_orog])
@@ -496,7 +503,7 @@ if do_training:
         for batch in test_loader:
             batch = batch.to(device)
             
-            if REANALYSIS == "MERRA2":
+            if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
                 # For MERRA2, we have a mask_orog mask
                 pred = model(batch.x, batch.mask, batch.mask_orog)
                 loss = F.mse_loss(pred[batch.mask_orog], batch.y[batch.mask_orog])
@@ -562,7 +569,7 @@ if do_reconstruction:
             data_path = INPUTS / temp_filename
 
         
-        if REANALYSIS == "MERRA2":
+        if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
             dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
         else:
             dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path)
@@ -578,7 +585,7 @@ if do_reconstruction:
                     print(i," / ", n_dataset)
                 sample = sample.to(device)
                 # prediction
-                if REANALYSIS == "MERRA2":
+                if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
                     pred = model(sample.x, sample.mask, sample.mask_orog)
                     loss = F.mse_loss(pred[sample.mask_orog], sample.y[sample.mask_orog])
                 else:   
@@ -640,6 +647,8 @@ if do_bootstrapping:
     # Do bootstrapped reconstruction of reanalyses and raidosonde, only ERA5 and radiosonde here
     # ---------------------------------
     output_dir = OUTPUTS / f"{REANALYSIS}_{EXP_ID}_bootstrapped_frac{frac:.2f}_seed{seed}_reflevel{ref_level}"
+    if indopac_amp > 0.0:
+        output_dir = output_dir.with_name(output_dir.name + f"_indopac{indopac_amp:g}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     RECONSTRUCT_DATA = ["ERA5", "radiosonde"]
@@ -764,6 +773,22 @@ if do_bootstrapping:
         area_weights   = weight_sum[ever_observed] / weight_count[ever_observed]
         area_weights  /= area_weights.sum()
 
+        # Indo-Pacific boost: multiply weights by 1 + A*G, with G an anisotropic
+        # Gaussian in (lat, lon) centred on the Maritime Continent.
+        INDOPAC_LAT0, INDOPAC_LON0 = 0.0, 110.0      # centre [deg]
+        INDOPAC_SIG_LAT, INDOPAC_SIG_LON = 20.0, 60.0  # e-folding widths [deg]
+
+        def indopac_gaussian(lat, lon):
+            dlon = (lon - INDOPAC_LON0 + 180.0) % 360.0 - 180.0   # wrap to [-180, 180)
+            return np.exp(-0.5 * ((lat - INDOPAC_LAT0) / INDOPAC_SIG_LAT) ** 2
+                          - 0.5 * (dlon / INDOPAC_SIG_LON) ** 2)
+
+        area_only_weights = area_weights.copy()
+        if indopac_amp > 0.0:
+            g_st = indopac_gaussian(grid_lats[station_indices], grid_lons[station_indices])
+            area_weights  = area_weights * (1.0 + indopac_amp * g_st)
+            area_weights /= area_weights.sum()
+
         n_remove = int(frac * len(station_indices))
         rng = np.random.default_rng(seed)
         removed_local   = rng.choice(len(station_indices), size=n_remove, replace=False, p=area_weights)
@@ -799,6 +824,57 @@ if do_bootstrapping:
         fig_sum.savefig(plot_path, dpi=150, bbox_inches='tight')
         plt.close(fig_sum)
         print(f"Summary plot saved → {plot_path}")
+
+        # --- Comparison at one time slot: full / area-weighted / Indo-Pacific-weighted removal ---
+        if indopac_amp > 0.0:
+            # Same seed for both draws so they differ only through the weights
+            removed_area_local = np.random.default_rng(seed).choice(
+                len(station_indices), size=n_remove, replace=False, p=area_only_weights)
+
+            SNAP_YEAR, SNAP_MONTH, SNAP_HOUR_IDX = 2000, 1, 0   # 0 = 00 UTC, 1 = 12 UTC
+            t_snap = ((SNAP_YEAR - 1979) * MONTHS_PER_YEAR + SNAP_MONTH - 1) * SAMPLES_PER_MONTH + SNAP_HOUR_IDX
+            obs_snap = np.where(~level_rows[t_snap])[0]
+            snap_label = f"{SNAP_YEAR}-{SNAP_MONTH:02d}  {'00 UTC' if SNAP_HOUR_IDX == 0 else '12 UTC'}"
+
+            fig_cmp = plt.figure(figsize=(16, 24))
+            kept_kw    = dict(s=20, zorder=5, linewidths=0.3, edgecolors='k', color='#4575b4', transform=_snap_crs)
+            removed_kw = dict(s=20, zorder=4, linewidths=0.3, edgecolors='k', color='#d73027', alpha=0.15,
+                              transform=_snap_crs)
+
+            panels = [
+                ("All observations", None),
+                ("Area-weighted removal", removed_area_local),
+                (f"Area-weighted removal with Indo-Pacific boost (A={indopac_amp:g})", removed_local),
+            ]
+            for i_p, (name, rem_local) in enumerate(panels):
+                ax_c = fig_cmp.add_subplot(3, 1, i_p + 1, projection=ccrs.Robinson())
+                ax_c.add_feature(cfeature.COASTLINE, linewidth=0.5, color='gray')
+                ax_c.set_global()
+
+                if rem_local is None:
+                    ax_c.scatter(grid_lons[obs_snap], grid_lats[obs_snap],
+                                 label=f'Observed ({len(obs_snap)})', **kept_kw)
+                    ax_c.set_title(f"(a) {name}  |  {snap_label}  |  ref_level={ref_level} "
+                                   f"({int(grid_levels[ref_level])} hPa)")
+                else:
+                    rem_snap = np.isin(obs_snap, station_indices[rem_local])
+                    ax_c.scatter(grid_lons[obs_snap[~rem_snap]], grid_lats[obs_snap[~rem_snap]],
+                                 label=f'Kept ({(~rem_snap).sum()})', **kept_kw)
+                    ax_c.scatter(grid_lons[obs_snap[rem_snap]], grid_lats[obs_snap[rem_snap]],
+                                 label=f'Removed ({rem_snap.sum()})', **removed_kw)
+                    ax_c.set_title(f"({'abc'[i_p]}) {name}  |  frac={frac}\n"
+                                   f"{rem_snap.sum()} removed / {len(obs_snap)} observed at {snap_label}")
+                    if rem_local is removed_local:
+                        glon, glat = np.meshgrid(np.linspace(-180, 180, 361), np.linspace(-90, 90, 181))
+                        ax_c.contour(glon, glat, indopac_gaussian(glat, glon), levels=[np.exp(-0.5)],
+                                     colors='k', linestyles='--', linewidths=0.8, transform=_snap_crs)
+                ax_c.legend(loc='lower left', fontsize=10, title='Status')
+
+            cmp_path = output_dir / (f"bootstrap_indopac_comparison_frac{frac:.2f}_seed{seed}"
+                                     f"_amp{indopac_amp:g}_lev{ref_level}.png")
+            fig_cmp.savefig(cmp_path, dpi=150, bbox_inches='tight')
+            plt.close(fig_cmp)
+            print(f"Indo-Pacific comparison plot saved → {cmp_path}")
 
     else:
         removed_indices = None
@@ -847,7 +923,7 @@ if do_bootstrapping:
             data_path = INPUTS / temp_filename
 
         
-        if REANALYSIS == "MERRA2":
+        if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
             dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
         else:
             dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path)
@@ -866,7 +942,7 @@ if do_bootstrapping:
                     sample.mask = sample.mask.clone()
                     sample.mask[removed_indices] = True   # True=unobserved: removes station from input
                 # prediction
-                if REANALYSIS == "MERRA2":
+                if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
                     pred = model(sample.x, sample.mask, sample.mask_orog)
                     loss = F.mse_loss(pred[sample.mask_orog], sample.y[sample.mask_orog])
                 else:   
@@ -946,7 +1022,7 @@ if do_testing:
     else: 
         data_path = INPUTS / f"{reconstruct}_an_values.npy"
     
-    if REANALYSIS == "MERRA2":
+    if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
         dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path, masks_orog_path)
     else:
         dataset = ReallyLazyGraphDataset(full_idx, data_path, lat_tensor, lon_tensor, masks_path)
@@ -975,7 +1051,7 @@ if do_testing:
         
         with torch.no_grad():
             # prediction
-            if REANALYSIS == "MERRA2":
+            if REANALYSIS == "MERRA2" or REANALYSIS == "CESM2":
                 pred = model(sample.x, sample.mask, sample.mask_orog)
                 loss = F.mse_loss(pred[sample.mask_orog], sample.y[sample.mask_orog])
             else:   
