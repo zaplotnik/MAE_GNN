@@ -33,6 +33,78 @@ mer_wind_analysis_JRA3Q = np.zeros((12*2*46, 13, 145, 288), dtype=np.float32)
 mer_wind_analysis_JRA55 = np.zeros((12*2*46, 13, 145, 288), dtype=np.float32)
 mer_wind_analysis_MERRA2 = np.zeros((12*2*46, 13, 361, 576), dtype=np.float32)
 mer_wind_analysis_NOAA = np.zeros((12*2*46, 13, 181, 360), dtype=np.float32)
+mer_wind_climate_model = np.zeros((12*2*46, 13, 192, 288), dtype=np.float32)
+
+print("Computing monthly means for climate model. ", ctime())
+
+mer_wind_data_1 = NetCDFFile("va_Amon_CESM2_historical_r1i1p1f1_gn_19790115-20141215.nc")
+mer_wind_data_2 = NetCDFFile("va_Amon_CESM2_ssp245_r4i1p1f1_gn_20150115-20241215.nc")
+
+mer_wind_1 = mer_wind_data_1.variables['va'][:,:,:,:]   # meridional wind from CESM2 in whole 3D grid
+mer_wind_2 = mer_wind_data_2.variables['va'][:,:,:,:]   # meridional wind from CESM2 in whole 3D grid
+time_1 = mer_wind_data_1.variables['time'][:]            # days since 1. 1. 0001
+
+_lon_ = mer_wind_data_1.dimensions['lon']                # 288
+_lat_ = mer_wind_data_1.dimensions['lat']                # 192
+_lon_ = mer_wind_data_1.variables['lon'][:]              # longitude from 0° to 358.75°
+_lat_ = mer_wind_data_1.variables['lat'][:]              # latitude from -90° to 90°
+level = mer_wind_data_1.variables['plev'][:]             # pressure level in hPa from 100000 Pa to 100 Pa
+
+print(_lon_)
+print(_lat_)
+print(level)
+
+level = np.array(level/100.)
+print(level)
+
+mer_wind_data_1.close()
+mer_wind_data_2.close()
+
+mer_wind = np.concatenate((mer_wind_1, mer_wind_2), axis=0)
+
+mer_wind_monthly_00 = mer_wind[:, :, :, :]
+mer_wind_monthly_12 = mer_wind[:, :, :, :]
+
+del mer_wind
+gc.collect()
+
+for n in range(len(mer_wind_monthly_00)):
+    for p in range(len(pressure)):
+        mer_wind_climate_model[2*n, p, :, :] = mer_wind_monthly_00[n, list(level).index(pressure[p]), ::-1, :]
+        mer_wind_climate_model[2*n+1, p, :, :] = mer_wind_monthly_12[n, list(level).index(pressure[p]), ::-1, :]
+
+del mer_wind_monthly_00, mer_wind_monthly_12
+gc.collect()
+
+lon = np.zeros(288, dtype=np.float64)
+lat = np.zeros(192, dtype=np.float64)
+
+# writing pressure, lon and lat values in right order
+lat[:] = _lat_[::-1]
+lon[:] = _lon_[:]
+
+ds_climate_model = xarray.Dataset(
+    {"v": (("time", "isobaricInhPa", "latitude", "longitude"), mer_wind_climate_model)},
+    coords={
+        "time": time_steps,
+        "isobaricInhPa": pressure,
+        "latitude": lat,
+        "longitude": lon,
+    },
+)
+print(ds_climate_model)
+print(ds_climate_model.v)
+xarray_to_grib.to_grib(ds_climate_model, "CESM2_data_regular.grib")
+
+grid_lon, grid_lat = np.meshgrid(lon, lat)
+print(grid_lon)
+print(grid_lat)
+
+np.save("meridional_wind_CESM2_1979_2024_monthly_means.npy", mer_wind_climate_model)
+np.save("CESM2_grid_latitudes.npy", grid_lat)
+np.save("CESM2_grid_longitudes.npy", grid_lon)
+np.save("CESM2_latitudes.npy", lat)
+np.save("CESM2_longitudes.npy", lon)
 
 print("Computing monthly means for ERA5. ", ctime())
 

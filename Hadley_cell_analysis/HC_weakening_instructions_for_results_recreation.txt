@@ -1,14 +1,11 @@
-These are instructions on how to recreate the results of research presented in a paper
+These are instructions on how to recreate the results of research that are introduced in a paper
 "Radiosonde-constrained reconstructions reveal a weakening Northern Hadley circulation".
 
-In case of any problems, please email us:
-matic.pikovnik@fmf.uni-lj.si (STEPS 1-4, STEPS 6-9), 
-ziga.zaplotnik@ecmwf.int (STEP 5), 
-and we will do our best to help.
+In case of any problems, please email us (matic.pikovnik@fmf.uni-lj.si), and we will do our best to help.
 
 #########################################################################################################
 
-STEP 0:	DOWNLOAD REANALYSES AND RADIOSONDE DATA
+STEP 0:	DOWNLOAD REANALYSES AND RADIOSONDE DATA (AND CLIMATE MODEL DATA)
 	
 	Download meridional wind data for five modern reanalyses and radiosonde observations from IGRAv2
 	(see sections 'Reanalysis and observation data' in Methods and 'Data availability' for more
@@ -20,8 +17,10 @@ STEP 0:	DOWNLOAD REANALYSES AND RADIOSONDE DATA
 	- JRA-3Q analysis:			JRA3Q_mer_wind_analysis_6hours_YYYYMM.nc
 	- JRA-55 analysis:			JRA55_mer_wind_analysis_6hours_YYYYMM.nc
 	- MERRA-2 analysis:			MERRA2_YYYYMMDD_00UTC.nc   and   MERRA2_YYYYMMDD_12UTC.nc
-	- NOAA 20CRv3 analysis:		vwnd.YYYY.nc
-	- IGRAv2:					vwnd_00z-mly.txt   and   vwnd_12z-mly.txt
+	- NOAA 20CRv3 analysis:			vwnd.YYYY.nc
+	- IGRAv2:				vwnd_00z-mly.txt   and   vwnd_12z-mly.txt
+	
+	- CESM2:				va_Amon_CESM2_historical_r1i1p1f1_gn_19790115-20141215.nc   and   va_Amon_CESM2_ssp245_r4i1p1f1_gn_20150115-20241215.nc
 	
 	ERA5 data are saved on a yearly basis, from 1979 to 2024, analysis at 00 and 12 UTC, background
 	at 06 and 18 UTC, with a step 6 (so 730/732 timesteps per file, 37 standard pressure levels,
@@ -38,16 +37,18 @@ STEP 0:	DOWNLOAD REANALYSES AND RADIOSONDE DATA
 	
 	NOAA 20CRv3 data are saved on a yearly basis, from 1979 to 2015, at 00, 03, 06, 09, 12, 15, 18,
 	and 21 UTC (8*365/366 timesteps per file, 28 pressure levels, 1° horizontal resolution).
+
+	CESM2 data are saved on a monthly basis, from 1979 to 2024 (432 and 120 timesteps per file,
+	19 pressure levels, 0.9375° x 1.25° horizontal resolution).
 	
 	All data should be saved in the same parent directory (e.g., Hadley_cell_analysis) so that scripts
 	will work properly.
 
-STEP 1:	RUN 'increments_ERA5.py' TO PREPARE ERA5 DATA AND CALCULATE ANALYSIS INCREMENTS
+STEP 1:	RUN 'increments_ERA5.py' PREPARE ERA5 DATA AND CALCULATE ANALYSIS INCREMENTS
 	
 	Run script named 'increments_ERA5.py' in terminal as 'python3 increments_ERA5.py ERA5 1979'.
-	Here, 1979 denotes the start year.
 
-STEP 2:	RUN SCRIPTS FOR INTERPOLATION OF REANALYSIS DATA ONTO LOCATIONS OF RADIOSONDE OBSERVATIONS
+STEP 2:	RUN SCRIPTS FOR INTERPOLATION OF REANALYSES (AND CLIMATE MODEL) DATA ONTO LOCATIONS OF RADIOSONDE OBSERVATIONS
 	
 	Make sure that file 'igra2-station-list.txt' is added to the same parent directory.
 	
@@ -58,7 +59,9 @@ STEP 2:	RUN SCRIPTS FOR INTERPOLATION OF REANALYSIS DATA ONTO LOCATIONS OF RADIO
 	- interpolation_MERRA2_observation_locations_2024.py
 	- interpolation_NOAA_observation_locations_2015.py
 
-STEP 3:	PREPARING REANALYSIS MONTHLY MEAN DATA
+	- interpolation_CESM2_observation_locations_2024.py
+
+STEP 3:	PREPARING REANALYSES (AND CLIMATE MODEL) MONTHLY MEAN DATA
 	
 	Make sure that the following files are added to the subdirectory named 'additional_files':
 	- grid_lats.npy
@@ -68,60 +71,47 @@ STEP 3:	PREPARING REANALYSIS MONTHLY MEAN DATA
 	Run the script named 'preparing_grib_N80_data.py' in the terminal as
 	'python3 preparing_grib_N80_data.py'.
 
-STEP 4:	INTERPOLATE REANALYSIS MONTHLY MEAN DATA TO A REDUCED GAUSSIAN N80 GRID
+STEP 4:	INTERPOLATE REANALYSES (AND CLIMATE MODEL) MONTHLY MEAN DATA TO A REDUCED GAUSSIAN N80 GRID
 	
 	Make sure that the following files are added to the subdirectory named 'additional_files':
 	- mean_vwind_3d_REANALYSIS.npy
 	- std_vwind_3d_REANALYSIS.npy
 	where REANALYSIS = (ERA5, JRA3Q, JRA55, MERRA2, NOAA_20CRv3).
+	- mean_vwind_3d_CLIMATE_MODEL.npy
+	- std_vwind_3d_CLIMATE_MODEL.npy
+	where CLIMATE_MODEL = CESM2.
 	
 	Run the script named 'N80_interpolation.py' in the terminal as 'python3 N80_interpolation.py'.
 	
-	You will have to run this script multiple times, for different settings of 'reanalysis' and
-	'data_type' (lines 4 and 5 in script).
+	You will have to run this script multiple times for different settings of 'data_source' (lines
+	4 and 5 in script). For 'reanalysis ', you will have to choose different combinations of
+	'reanalysis' and 'data_type' (lines 8 and 9 in script). For 'climate_model', there is just one
+	option.
 	
 	Run this script for the following settings:
-	- reanalysis = ERA5, data_type = background
-	- reanalysis = ERA5, data_type = analysis
-	- reanalysis = ERA5, data_type = analysis_increments
-	- reanalysis = JRA3Q, data_type = analysis
-	- reanalysis = JRA55, data_type = analysis
-	- reanalysis = MERRA2, data_type = analysis
-	- reanalysis = NOAA, data_type = analysis
+	- data_source = reanalysis
+		- reanalysis = ERA5, data_type = background
+		- reanalysis = ERA5, data_type = analysis
+		- reanalysis = ERA5, data_type = analysis_increments
+		- reanalysis = JRA3Q, data_type = analysis
+		- reanalysis = JRA55, data_type = analysis
+		- reanalysis = MERRA2, data_type = analysis
+		- reanalysis = NOAA, data_type = analysis
+	- data_source = climate_model
+		- climate_model = CESM2
 
-STEP 5: PERFORM TRAINING AND RECONSTRUCTIONS
-
-	Run the script 'mae_vscaled_script_bootstrap.py' for training, reconstruction, and optionally
-	bootstrapping. Here, <version> is a user-defined experiment identifier (e.g., v33) and
-	<reanalysis> is one of: ERA5, JRA55, JRA3Q, MERRA2, NOAA_20CRv3.
-
-	Training:
-	python3 mae_vscaled_script.py --EXP_ID <version> --REANALYSIS <reanalysis> --do_training --start_year 1979 --end_year 2024 
-
-	The training weights will be saved folder weights.
-
-	Reconstruction (after training is complete):
-	python mae_vscaled_script.py --EXP_ID {EXP_ID} --REANALYSIS {REANALYSIS} --start_year 1979 --end_year 2024 --do_reconstruction
-
-	Bootstrapping (optional, to test sensitivity to network density):
-	python3 mae_vscaled_script.py --EXP_ID <version> --REANALYSIS <reanalysis> --do_bootstrapping --frac <fraction> --seed <seed> --ref_level <level_index>
-
-	The optional arguments --start_year and --end_year default to 1979 and 2024, respectively.
-
-	For bootstrapping, --frac sets the fraction of radiosonde stations to remove (e.g., 0.2 for 20%),
-	--seed controls the random draw for reproducibility, and --ref_level is the pressure level index
-	(0-based) used to define station locations and area weights for the removal sampling.
-
-	If one wants to perform multiple trainings/reconstructions, they are advised to use run_multiple.py
+STEP 5: MAKE TRAINING AND RECONSTRUCTIONS
+	
+	Run script ...
 
 STEP 6: COMPUTE AND PLOT RESULTS FOR EACH VERSION OF RECONSTRUCTION
 	
 	Open the script named 'reconstructions_plotting_N80_2024_versions.py' and check the settings in
-	lines 26-33. Set the right paths for source, inputs, and outputs. Also set 'reanalysis_mapping'
+	lines 27-34. Set the right paths for source, inputs, and outputs. Also set 'reanalysis_mapping'
 	and 'version' (you can prepare an additional script for running multiple jobs simultaneously,
 	where you provide 'reanalysis_mapping' and 'version' as lists of arguments).
 	
-	Also, check lines 64-83 to ensure the paths are correct. Otherwise, modify them properly.
+	Also, check lines 65-84 to ensure the paths are correct. Otherwise, modify them properly.
 	
 	Run the script named 'reconstructions_plotting_N80_2024_versions.py' in the terminal as
 	'python3 reconstructions_plotting_N80_2024_versions.py'. Or if you run multiple jobs
@@ -130,44 +120,133 @@ STEP 6: COMPUTE AND PLOT RESULTS FOR EACH VERSION OF RECONSTRUCTION
 STEP 7: COMPUTE AND PLOT RESULTS BASED ON A SET OF GOOD RECONSTRUCTIONS
 	
 	Open the script named 'reconstructions_plotting_N80_2024_averaged.py' and check the settings in
-	lines 27-39. Set the right paths for source, inputs, and outputs. Also set 'reanalysis_mapping'
+	lines 29-43. Set the right paths for source, inputs, and outputs. Also set 'reanalysis_mapping'
 	and 'version_start' and 'version_end' (you can prepare an additional script for running multiple
 	jobs simultaneously, where you provide 'reanalysis_mapping' as a list of arguments).
 	
-	Also, check lines 117-125, 140-148, and 171-180 to ensure the paths are correct. Otherwise,
+	Also, check lines 127-135, 150-158, and 181-190 to ensure the paths are correct. Otherwise,
 	modify them properly.
 	
 	Run the script named 'reconstructions_plotting_N80_2024_averaged.py' in the terminal as
 	'python3 reconstructions_plotting_N80_2024_averaged.py'. Or if you run multiple jobs
 	simultaneously, for example, "python3 reconstructions_plotting_N80_2024_averaged.py 'ERA5'".
 
+STEP 7a:	COMPUTE AND PLOT RESULTS BASED ON A SET OF GOOD RECONSTRUCTIONS FOR MODIFIED CRITERIA FOR
+		HADLEY CIRCULATION CLOSURE
+
+		Open the script named 'reconstructions_plotting_N80_2024_averaged_mod.py' and check the
+		settings in lines 28-43. If 'extended_statistics = False' in line 28, you will apply two
+		times sharper criteria than originally. If 'extended_statistics = True' in line 28, you
+		will apply 50% sharper criteria than originally. Set the right paths for source, inputs,
+		and outputs. Also set 'reanalysis_mapping' and 'version_start' and 'version_end' (you can
+		prepare an additional script for running multiple jobs simultaneously, where you provide
+		'reanalysis_mapping' as a list of arguments).
+	
+		Also, check lines 127-135, 150-158, and 181-190 to ensure the paths are correct. Otherwise,
+		modify them properly.
+	
+		Run the script named 'reconstructions_plotting_N80_2024_averaged_mod.py' in the terminal as
+		'python3 reconstructions_plotting_N80_2024_averaged_mod.py'. Or if you run multiple jobs
+		simultaneously, for example, "python3 reconstructions_plotting_N80_2024_averaged_mod.py 'ERA5'".
+
 STEP 8:	COMPUTE AND PLOT RESULTS FOR EACH VERSION OF RECONSTRUCTION FOR BOOTSTRAPPING TEST
 	
 	Open the script named 'reconstructions_plotting_N80_2024_bootstrapped.py' and check the settings
-	in lines 26-35. Set the right paths for source, inputs, and outputs. Also set 'reanalysis_mapping',
+	in lines 27-36. Set the right paths for source, inputs, and outputs. Also set 'reanalysis_mapping',
 	'version', and 'fraction' (you can prepare an additional script for running multiple jobs
 	simultaneously, where you provide 'reanalysis_mapping', 'version', and 'fraction' as lists of
 	arguments).
 	
-	Also, check lines 66-85 to ensure the paths are correct. Otherwise, modify them properly.
+	Also, check lines 67-86 to ensure the paths are correct. Otherwise, modify them properly.
 	
 	Run the script named 'reconstructions_plotting_N80_2024_bootstrapped.py' in the terminal as
-	'python3 reconstructions_plotting_N80_2024_bootstrapped.py'. Or if you run multiple jobs
+	'python3 reconstructions_plotting_N80_2024_bootstrapped.py'. Or in case you run multiple jobs
 	simultaneously, for example,
 	"python3 reconstructions_plotting_N80_2024_bootstrapped.py 'ERA5' '25' '0.10'".
 
 STEP 9:	COMPUTE AND PLOT RESULTS BASED ON A SET OF GOOD RECONSTRUCTIONS FOR BOOTSTRAPPING TEST
 	
 	Open the script named 'reconstructions_plotting_N80_2024_bootstrapped_averaged.py' and check
-	the settings in lines 27-40. Set the right paths for source, inputs, and outputs. Also set
+	the settings in lines 28-41. Set the right paths for source, inputs, and outputs. Also set
 	'reanalysis_mapping', 'version_start', 'version_end', and 'fraction' (you can prepare an
 	additional script for running multiple jobs simultaneously, where you provide 'reanalysis_mapping'
 	and 'fraction' as lists of arguments).
 	
-	Also, check lines 118-126, 141-149, and 183-192 to ensure the paths are correct. Otherwise,
+	Also, check lines 125-133, 148-156, and 190-199 to ensure the paths are correct. Otherwise,
 	modify them properly.
 	
 	Run the script named 'reconstructions_plotting_N80_2024_bootstrapped_averaged.py' in the terminal
-	as 'python3 reconstructions_plotting_N80_2024_bootstrapped_averaged.py'. Or if you run
+	as 'python3 reconstructions_plotting_N80_2024_bootstrapped_averaged.py'. Or, in case you run
 	multiple jobs simultaneously, for example,
 	"python3 reconstructions_plotting_N80_2024_bootstrapped_averaged.py 'ERA5' '0.10'".
+
+STEP 9a:	COMPUTE AND PLOT RESULTS BASED ON A SET OF GOOD RECONSTRUCTIONS FOR BOOTSTRAPPING TEST FOR
+		MODIFIED CRITERIA FOR HADLEY CIRCULATION CLOSURE
+		
+		Open the script named 'reconstructions_plotting_N80_2024_bootstrapped_averaged_mod.py' and
+		check the settings in lines 27-43. If 'extended_statistics = False' in line 27, you will
+		apply two times sharper criteria than originally. If 'extended_statistics = True' in line
+		27, you will apply 50% sharper criteria than originally. Set the right paths for source,
+		inputs, and outputs. Also set 'reanalysis_mapping', 'version_start', 'version_end', and
+		'fraction' (you can prepare an additional script for running multiple jobs simultaneously,
+		where you provide 'reanalysis_mapping' and 'fraction' as lists of arguments).
+	
+		Also, check lines 127-135, 150-158, and 192-201 to ensure the paths are correct. Otherwise,
+		modify them properly.
+	
+		Run the script named 'reconstructions_plotting_N80_2024_bootstrapped_averaged_mod.py' in the
+		terminal as 'python3 reconstructions_plotting_N80_2024_bootstrapped_averaged_mod.py'. Or, in
+		case you run multiple jobs simultaneously, for example,
+		"python3 reconstructions_plotting_N80_2024_bootstrapped_averaged_mod.py 'ERA5' '0.10'".
+
+STEP 10:	COMPUTE AND PLOT RESULTS FOR EACH VERSION OF RECONSTRUCTION FOR MODIFIED BOOTSTRAPPING TEST
+	
+		Open the script named 'reconstructions_plotting_N80_2024_bootstrapped_IndoPacific.py' and
+		check the settings in lines 27-37. Set the right paths for source, inputs, and outputs. Also
+		set 'reanalysis_mapping', 'version_start', 'version_end', 'fraction', and 'mode' (you can
+		prepare an additional script for running multiple jobs simultaneously, where you provide
+		'reanalysis_mapping' and 'fraction' as lists of arguments). Mode in this case is
+		'IndoPacific_off'.
+	
+		Also, check lines 68-87 to ensure the paths are correct. Otherwise, modify them properly.
+	
+		Run the script named 'reconstructions_plotting_N80_2024_bootstrapped_IndoPacific.py' in the
+		terminal as 'python3 reconstructions_plotting_N80_2024_bootstrapped_IndoPacific.py'. Or, in
+		case you run multiple jobs simultaneously, for example,
+		"python3 reconstructions_plotting_N80_2024_bootstrapped_IndoPacific.py 'ERA5' '0.40'".
+
+STEP 11:	COMPUTE AND PLOT RESULTS BASED ON A SET OF GOOD RECONSTRUCTIONS FOR MODIFIED BOOTSTRAPPING TEST
+	
+		Open the script named 'reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged.py'
+		and check the settings in lines 28-44. Set the right paths for source, inputs, and outputs.
+		Also set 'reanalysis_mapping', 'version_start', 'version_end', 'fraction', and 'mode' (you
+		can prepare an additional script for running multiple jobs simultaneously, where you provide
+		'reanalysis_mapping' and 'fraction' as lists of arguments). Mode in this case is
+		'IndoPacific_off'.
+	
+		Also, check lines 128-136, 151-159, and 193-202 to ensure the paths are correct. Otherwise,
+		modify them properly.
+	
+		Run the script named 'reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged.py'
+		in the terminal as 'python3 reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged.py'.
+		Or, in case you run multiple jobs simultaneously, for example,
+		"python3 reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged.py 'ERA5' '0.40'".
+
+STEP 11a:	COMPUTE AND PLOT RESULTS BASED ON A SET OF GOOD RECONSTRUCTIONS FOR MODIFIED BOOTSTRAPPING TEST
+		FOR MODIFIED CRITERIA FOR HADLEY CIRCULATION CLOSURE
+		
+		Open the script named 'reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged_mod.py'
+		and check the settings in lines 27-44. If 'extended_statistics = False' in line 27, you will
+		apply two times sharper criteria than originally. If 'extended_statistics = True' in line
+		27, you will apply 50% sharper criteria than originally. Set the right paths for source,
+		inputs, and outputs. Also set 'reanalysis_mapping', 'version_start', 'version_end', 'fraction',
+		and 'mode' (you can prepare an additional script for running multiple jobs simultaneously,
+		where you provide 'reanalysis_mapping' and 'fraction' as lists of arguments).
+	
+		Also, check lines 128-136, 151-159, and 193-202 to ensure the paths are correct. Otherwise,
+		modify them properly.
+	
+		Run the script named 'reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged_mod.py'
+		in the terminal as 'python3 reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged_mod.py'.
+		Or, in case you run multiple jobs simultaneously, for example,
+		"python3 reconstructions_plotting_N80_2024_bootstrapped_IndoPacific_averaged_mod.py 'ERA5' '0.40'".
