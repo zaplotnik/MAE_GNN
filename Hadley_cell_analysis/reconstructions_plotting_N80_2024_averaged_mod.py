@@ -1120,31 +1120,36 @@ for i in range(len(grid_points_indexes)):
         width = 0.4
 
         data_file = open(subdirectory_name+"/meridional_wind_analysis_observations_trend_1980_2024_reconstructed_"+str(station_ids[i])+"_"+str(int(grid_levels[k]))+"hPa.txt", "w+")
-        data_file.write("{0:16}{1:16}{2:24}{3:24}\n".format("DATA", "X", "Y_[V_TREND_RECON]", "Y_[V_TREND_INT_RECON]"))
-        for j in range(len(X)):
+        data_file.write("{0:16}{1:16}{2:24}{3:24}{4:24}{5:24}\n".format("DATA", "X", "Y_[V_TREND_RECON]", "Y_[V_TREND_INT_RECON]", "Y_[V_TREND_AVG_RECON]", "Y_[V_TREND_SPR_RECON]"))
+        member_wind_trends = [radiosondes_mer_wind_trend, ERA5_an_mer_wind_trend, JRA3Q_an_mer_wind_trend, JRA55_an_mer_wind_trend,
+                              MERRA2_an_mer_wind_trend, radiosondes_2015_mer_wind_trend, NOAA_an_mer_wind_trend]
+        for j, member_arr in enumerate(member_wind_trends):
+            p5, p95 = np.nanpercentile(member_arr[:, i, k], [5, 95])
             data_file.write("{:<16}".format(data_type[j]))
             data_file.write("{:<16}".format(X[j]))
             if j == 0:
                 data_file.write("{:<24.8f}".format(mer_wind_radiosondes_trends_reconstructed[i, k, 0]))
-                data_file.write("{:<24.8f}\n".format(mer_wind_radiosondes_trends_reconstructed[i, k, 1]))
+                data_file.write("{:<24.8f}".format(mer_wind_radiosondes_trends_reconstructed[i, k, 1]))
             elif j == 1:
                 data_file.write("{:<24.8f}".format(mer_wind_ERA5_an_trends_reconstructed[i, k, 0]))
-                data_file.write("{:<24.8f}\n".format(mer_wind_ERA5_an_trends_reconstructed[i, k, 1]))
+                data_file.write("{:<24.8f}".format(mer_wind_ERA5_an_trends_reconstructed[i, k, 1]))
             elif j == 2:
                 data_file.write("{:<24.8f}".format(mer_wind_JRA3Q_an_trends_reconstructed[i, k, 0]))
-                data_file.write("{:<24.8f}\n".format(mer_wind_JRA3Q_an_trends_reconstructed[i, k, 1]))
+                data_file.write("{:<24.8f}".format(mer_wind_JRA3Q_an_trends_reconstructed[i, k, 1]))
             elif j == 3:
                 data_file.write("{:<24.8f}".format(mer_wind_JRA55_an_trends_reconstructed[i, k, 0]))
-                data_file.write("{:<24.8f}\n".format(mer_wind_JRA55_an_trends_reconstructed[i, k, 1]))
+                data_file.write("{:<24.8f}".format(mer_wind_JRA55_an_trends_reconstructed[i, k, 1]))
             elif j == 4:
                 data_file.write("{:<24.8f}".format(mer_wind_MERRA2_an_trends_reconstructed[i, k, 0]))
-                data_file.write("{:<24.8f}\n".format(mer_wind_MERRA2_an_trends_reconstructed[i, k, 1]))
+                data_file.write("{:<24.8f}".format(mer_wind_MERRA2_an_trends_reconstructed[i, k, 1]))
             elif j == 5:
                 data_file.write("{:<24.8f}".format(mer_wind_radiosondes_2015_trends_reconstructed[i, k, 0]))
-                data_file.write("{:<24.8f}\n".format(mer_wind_radiosondes_2015_trends_reconstructed[i, k, 1]))
+                data_file.write("{:<24.8f}".format(mer_wind_radiosondes_2015_trends_reconstructed[i, k, 1]))
             elif j == 6:
                 data_file.write("{:<24.8f}".format(mer_wind_NOAA_an_trends_reconstructed[i, k, 0]))
-                data_file.write("{:<24.8f}\n".format(mer_wind_NOAA_an_trends_reconstructed[i, k, 1]))
+                data_file.write("{:<24.8f}".format(mer_wind_NOAA_an_trends_reconstructed[i, k, 1]))
+            data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+            data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
         data_file.close()
 
         fig = plt.figure(figsize=fig_size_3)
@@ -4006,6 +4011,15 @@ plt.savefig(directory_name+"/meridional_wind_ERA5_analysis_increments_1980_2024_
 
 cmap_two_way = cm.get_cmap('BrBG')
 
+data_file = open(directory_name+"/meridional_wind_ERA5_analysis_increments_1980_2024_zonally_averaged_original_space_mod.txt", "w+")
+data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[V_ERA5_RECON]"))
+for k in range(len(grid_levels)):
+    for i in range(len(unique_lats)):
+        data_file.write("{:<16.8f}".format(unique_lats[i]))
+        data_file.write("{:<16}".format(grid_levels[k]))
+        data_file.write("{:<24.8f}\n".format(meridional_wind_ERA5_ai_1980_2024_original_averaged[k, i]))
+data_file.close()
+
 plt.figure(figsize=fig_size_2)
 sub_plot = plt.subplot()
 _min = np.nanmin(meridional_wind_ERA5_ai_1980_2024_original_averaged)
@@ -4033,6 +4047,15 @@ title = r"$[v^{inc}]$, ERA5 original"
 sub_plot.set_title(title, y=1.02)
 plt.tight_layout()
 plt.savefig(directory_name+"/meridional_wind_ERA5_analysis_increments_1980_2024_zonally_averaged_original_space_mod.pdf", dpi=300)
+
+data_file = open(directory_name+"/meridional_wind_ERA5_analysis_increments_1980_2024_observation_space_reconstructed.txt", "w+")
+data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[V_ERA5_RECON]"))
+for k in range(len(grid_levels)):
+    for i in range(len(unique_lats)):
+        data_file.write("{:<16.8f}".format(unique_lats[i]))
+        data_file.write("{:<16}".format(grid_levels[k]))
+        data_file.write("{:<24.8f}\n".format(meridional_wind_ERA5_ai_1980_2024_reconstructed_averaged[k, i]))
+data_file.close()
 
 plt.figure(figsize=fig_size_2)
 sub_plot = plt.subplot()
@@ -11445,31 +11468,35 @@ print(X)
 width = 0.4
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_modified_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]", "Y_[PSI_NHC_TREND_AVG_RECON]", "Y_[PSI_NHC_TREND_SPR_RECON]"))
+member_rows = [1, 0, 2, 4, 6, 9, 8]
+for j, n_row in enumerate(member_rows):
+    p5, p95 = np.percentile(trends_psi_NHC_recon[:, n_row], [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[0, 1]))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[2, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[2, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[2, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[4, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[4, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[4, 1]))
     elif j == 4:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[6, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[6, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[6, 1]))
     elif j == 5:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[9, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[9, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[9, 1]))
     elif j == 6:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[8, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[8, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[8, 1]))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -11515,22 +11542,26 @@ print(X)
 width = 0.4
 
 data_file = open(directory_name+"/streamfunction_ERA5_analysis_observations_trend_1980_2024_NHC_reconstructed_modified.txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]", "Y_[PSI_NHC_TREND_AVG_RECON]", "Y_[PSI_NHC_TREND_SPR_RECON]"))
+member_values = [trends_psi_NHC_recon[:, 1], (10**3)*MAE_bg_slope, trends_psi_NHC_recon[:, 0], (10**3)*MAE_ai_slope]
+for j, member_trends in enumerate(member_values):
+    p5, p95 = np.percentile(member_trends, [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format((10**3)*slope_bg_MAE))
-        data_file.write("{:<32.8f}\n".format((10**3)*standard_error_bg_MAE))
+        data_file.write("{:<32.8f}".format((10**3)*standard_error_bg_MAE))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_reconstructed[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_reconstructed[0, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_MAE))
-        data_file.write("{:<32.8f}\n".format((10**3)*standard_error_ai_MAE))
+        data_file.write("{:<32.8f}".format((10**3)*standard_error_ai_MAE))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -11566,22 +11597,26 @@ ax.yaxis.grid(which='minor', color='grey', linestyle=':', linewidth=0.2)
 fig.savefig(directory_name+"/streamfunction_ERA5_analysis_observations_trend_1980_2024_NHC_reconstructed_modified.pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_ERA5_analysis_observations_trend_1980_2024_NHC_max_500hPa_reconstructed_modified.txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]", "Y_[PSI_NHC_MAX_TREND_AVG_RECON]", "Y_[PSI_NHC_MAX_TREND_SPR_RECON]"))
+member_values = [trends_psi_NHC_max_500hPa_recon[:, 1], (10**3)*MAE_bg_max_500hPa_slope, trends_psi_NHC_max_500hPa_recon[:, 0], (10**3)*MAE_ai_max_500hPa_slope]
+for j, member_trends in enumerate(member_values):
+    p5, p95 = np.percentile(member_trends, [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format((10**3)*slope_bg_max_500hPa_MAE))
-        data_file.write("{:<32.8f}\n".format((10**3)*standard_error_bg_max_500hPa_MAE))
+        data_file.write("{:<32.8f}".format((10**3)*standard_error_bg_max_500hPa_MAE))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[0, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_max_500hPa_MAE))
-        data_file.write("{:<32.8f}\n".format((10**3)*standard_error_ai_max_500hPa_MAE))
+        data_file.write("{:<32.8f}".format((10**3)*standard_error_ai_max_500hPa_MAE))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -11617,8 +11652,10 @@ ax.yaxis.grid(which='minor', color='grey', linestyle=':', linewidth=0.2)
 fig.savefig(directory_name+"/streamfunction_ERA5_analysis_observations_trend_1980_2024_NHC_max_500hPa_reconstructed_modified.pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_ERA5_analysis_observations_trend_1980_2024_NHC_max_reconstructed_modified.txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]", "Y_[PSI_NHC_MAX_TREND_AVG_RECON]", "Y_[PSI_NHC_MAX_TREND_SPR_RECON]"))
+member_values = [trends_psi_NHC_max_recon[:, 1], (10**3)*MAE_bg_max_slope, trends_psi_NHC_max_recon[:, 0], (10**3)*MAE_ai_max_slope]
+for j, member_trends in enumerate(member_values):
+    p5, p95 = np.percentile(member_trends, [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
@@ -11633,6 +11670,8 @@ for j in range(len(X)):
     elif j == 3:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_max_MAE))
         data_file.write("{:<32.8f}\n".format((10**3)*standard_error_ai_max_MAE))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -11869,16 +11908,21 @@ print(X)
 width = 0.4
 
 data_file = open(directory_name+"/streamfunction_ERA5_analysis_increments_trend_1980_2024_NHC_reconstructed_original_modified.txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND]", "Y_[PSI_NHC_TREND_INT]"))
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND]", "Y_[PSI_NHC_TREND_INT]", "Y_[PSI_NHC_TREND_AVG]", "Y_[PSI_NHC_TREND_SPR]"))
 for j in range(len(X)):
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_MAE))
-        data_file.write("{:<32.8f}\n".format((10**3)*standard_error_ai_MAE))
+        data_file.write("{:<32.8f}".format((10**3)*standard_error_ai_MAE))
+        p5, p95 = np.percentile((10**3)*MAE_ai_slope, [5, 95])
+        data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+        data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
     elif j == 1:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai))
-        data_file.write("{:<32.8f}\n".format((10**3)*stats.t.ppf(0.975, n_eff_ai - 2)*standard_error_ai_adj))
+        data_file.write("{:<32.8f}".format((10**3)*stats.t.ppf(0.975, n_eff_ai - 2)*standard_error_ai_adj))
+        data_file.write("{:<32}".format("/"))
+        data_file.write("{:<32}\n".format("/"))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -11910,16 +11954,21 @@ ax.yaxis.grid(which='minor', color='grey', linestyle=':', linewidth=0.2)
 fig.savefig(directory_name+"/streamfunction_ERA5_analysis_increments_trend_1980_2024_NHC_reconstructed_original_modified.pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_ERA5_analysis_increments_trend_1980_2024_NHC_max_500hPa_reconstructed_original_modified.txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]"))
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]", "Y_[PSI_NHC_MAX_TREND_AVG]", "Y_[PSI_NHC_MAX_TREND_SPR]"))
 for j in range(len(X)):
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_max_500hPa_MAE))
-        data_file.write("{:<32.8f}\n".format((10**3)*standard_error_ai_max_500hPa_MAE))
+        data_file.write("{:<32.8f}".format((10**3)*standard_error_ai_max_500hPa_MAE))
+        p5, p95 = np.percentile((10**3)*MAE_ai_max_500hPa_slope, [5, 95])
+        data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+        data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
     elif j == 1:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_max_500hPa))
-        data_file.write("{:<32.8f}\n".format((10**3)*stats.t.ppf(0.975, n_eff_ai_max_500hPa - 2)*standard_error_ai_max_500hPa_adj))
+        data_file.write("{:<32.8f}".format((10**3)*stats.t.ppf(0.975, n_eff_ai_max_500hPa - 2)*standard_error_ai_max_500hPa_adj))
+        data_file.write("{:<32}".format("/"))
+        data_file.write("{:<32}\n".format("/"))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -11951,16 +12000,21 @@ ax.yaxis.grid(which='minor', color='grey', linestyle=':', linewidth=0.2)
 fig.savefig(directory_name+"/streamfunction_ERA5_analysis_increments_trend_1980_2024_NHC_max_500hPa_reconstructed_original_modified.pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_ERA5_analysis_increments_trend_1980_2024_NHC_max_reconstructed_original_modified.txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]"))
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]", "Y_[PSI_NHC_MAX_TREND_AVG]", "Y_[PSI_NHC_MAX_TREND_SPR]"))
 for j in range(len(X)):
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_max_MAE))
-        data_file.write("{:<32.8f}\n".format((10**3)*standard_error_ai_max_MAE))
+        data_file.write("{:<32.8f}".format((10**3)*standard_error_ai_max_MAE))
+        p5, p95 = np.percentile((10**3)*MAE_ai_max_slope, [5, 95])
+        data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+        data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
     elif j == 1:
         data_file.write("{:<32.8f}".format((10**3)*slope_ai_max))
-        data_file.write("{:<32.8f}\n".format((10**3)*stats.t.ppf(0.975, n_eff_ai_max - 2)*standard_error_ai_max_adj))
+        data_file.write("{:<32.8f}".format((10**3)*stats.t.ppf(0.975, n_eff_ai_max - 2)*standard_error_ai_max_adj))
+        data_file.write("{:<32}".format("/"))
+        data_file.write("{:<32}\n".format("/"))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -11998,31 +12052,35 @@ print(X)
 width = 0.4
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_500hPa_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]", "Y_[PSI_NHC_MAX_TREND_AVG_RECON]", "Y_[PSI_NHC_MAX_TREND_SPR_RECON]"))
+member_rows = [1, 0, 2, 4, 6, 9, 8]
+for j, n_row in enumerate(member_rows):
+    p5, p95 = np.percentile(trends_psi_NHC_max_500hPa_recon[:, n_row], [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[0, 1]))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[2, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[2, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[2, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[4, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[4, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[4, 1]))
     elif j == 4:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[6, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[6, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[6, 1]))
     elif j == 5:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[9, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[9, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[9, 1]))
     elif j == 6:
         data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[8, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_500hPa_trends_reconstructed[8, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_500hPa_trends_reconstructed[8, 1]))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -12062,31 +12120,35 @@ ax.yaxis.grid(which='minor', color='grey', linestyle=':', linewidth=0.2)
 fig.savefig(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_500hPa_"+reanalysis_mapping+".pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_max_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]", "Y_[PSI_NHC_MAX_TREND_AVG_RECON]", "Y_[PSI_NHC_MAX_TREND_SPR_RECON]"))
+member_rows = [1, 0, 2, 4, 6, 9, 8]
+for j, n_row in enumerate(member_rows):
+    p5, p95 = np.percentile(trends_psi_NHC_max_recon[:, n_row], [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_trends_reconstructed[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_trends_reconstructed[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[0, 1]))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[2, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_trends_reconstructed[2, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[2, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[4, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_trends_reconstructed[4, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[4, 1]))
     elif j == 4:
         data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[6, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_trends_reconstructed[6, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[6, 1]))
     elif j == 5:
         data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[9, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_trends_reconstructed[9, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[9, 1]))
     elif j == 6:
         data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[8, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_max_trends_reconstructed[8, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_max_trends_reconstructed[8, 1]))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -12354,13 +12416,15 @@ fig.tight_layout()
 fig.savefig(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_original_space_modified_"+reanalysis_mapping+".pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_original_space_modified_end_year_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:24}{2:32}{3:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]"))
+data_file.write("{0:16}{1:24}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_TREND]", "Y_[PSI_NHC_TREND_INT]", "Y_[PSI_NHC_TREND_PERC5]", "Y_[PSI_NHC_TREND_PERC95]"))
 for j in range(len(data_type)):
     for i in range(len(years[year_cut:])):
         data_file.write("{:<16}".format(data_type[j]))
         data_file.write("{:<24}".format(years[year_cut+i]))
         data_file.write("{:<32.8f}".format(psi_NHC_trends[j, year_cut-1+i, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(member_p5[j, year_cut-1+i]))
+        data_file.write("{:<32.8f}\n".format(member_p95[j, year_cut-1+i]))
 data_file.close()
 
 fig = plt.figure(figsize=(6 * 3 * 0.85, 4 * 5.5 * 0.85))
@@ -12606,13 +12670,15 @@ fig.tight_layout()
 fig.savefig(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_max_500hPa_reconstructed_original_space_modified_"+reanalysis_mapping+".pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_max_500hPa_reconstructed_original_space_modified_end_year_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:24}{2:32}{3:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]"))
+data_file.write("{0:16}{1:24}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]", "Y_[PSI_NHC_MAX_TREND_PERC5]", "Y_[PSI_NHC_MAX_TREND_PERC95]"))
 for j in range(len(data_type)):
     for i in range(len(years[year_cut:])):
         data_file.write("{:<16}".format(data_type[j]))
         data_file.write("{:<24}".format(years[year_cut+i]))
         data_file.write("{:<32.8f}".format(psi_NHC_trends_max_500hPa[j, year_cut-1+i, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_max_500hPa[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_max_500hPa[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(member_p5_max_500hPa[j, year_cut-1+i]))
+        data_file.write("{:<32.8f}\n".format(member_p95_max_500hPa[j, year_cut-1+i]))
 data_file.close()
 
 fig = plt.figure(figsize=(6 * 3 * 0.85, 4 * 5.5 * 0.85))
@@ -12792,13 +12858,15 @@ fig.savefig(directory_name+"/streamfunction_analysis_observations_trend_1980_202
 start_year_cut = 25
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_max_500hPa_reconstructed_original_space_modified_start_year_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:24}{2:32}{3:32}\n".format("DATA", "TREND_START_YEAR", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]"))
+data_file.write("{0:16}{1:24}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]", "Y_[PSI_NHC_MAX_TREND_PERC5]", "Y_[PSI_NHC_MAX_TREND_PERC95]"))
 for j in range(len(data_type)):
     for i in range(len(years[:start_year_cut])):
         data_file.write("{:<16}".format(data_type[j]))
         data_file.write("{:<24}".format(years[i]))
         data_file.write("{:<32.8f}".format(psi_NHC_trends_max_500hPa_mod[j, i, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_max_500hPa_mod[j, i, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_max_500hPa_mod[j, i, 1]))
+        data_file.write("{:<32.8f}".format(member_p5_max_500hPa_mod[j, year_cut-1+i]))
+        data_file.write("{:<32.8f}\n".format(member_p95_max_500hPa_mod[j, year_cut-1+i]))
 data_file.close()
 
 member_p5_max_500hPa_mod = np.nanpercentile(trends_psi_NHC_max_500hPa_mod, 5, axis=0)
@@ -13391,13 +13459,15 @@ fig.tight_layout()
 fig.savefig(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_max_reconstructed_original_space_modified_"+reanalysis_mapping+".pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_max_reconstructed_original_space_modified_end_year_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:24}{2:32}{3:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_MAX_TREND_RECON]", "Y_[PSI_NHC_MAX_TREND_INT_RECON]"))
+data_file.write("{0:16}{1:24}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]", "Y_[PSI_NHC_MAX_TREND_PERC5]", "Y_[PSI_NHC_MAX_TREND_PERC95]"))
 for j in range(len(data_type)):
     for i in range(len(years[year_cut:])):
         data_file.write("{:<16}".format(data_type[j]))
         data_file.write("{:<24}".format(years[year_cut+i]))
         data_file.write("{:<32.8f}".format(psi_NHC_trends_max[j, year_cut-1+i, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends_max[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends_max[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(member_p5_max[j, year_cut-1+i]))
+        data_file.write("{:<32.8f}\n".format(member_p95_max[j, year_cut-1+i]))
 data_file.close()
 
 fig = plt.figure(figsize=(6 * 3 * 0.85, 4 * 5.5 * 0.85))
@@ -13754,13 +13824,15 @@ fig.savefig(directory_name+"/streamfunction_analysis_observations_trend_1980_202
 year_cut = 10
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_original_space_modified_end_year_1990_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:24}{2:32}{3:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]"))
+data_file.write("{0:16}{1:24}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_TREND]", "Y_[PSI_NHC_TREND_INT]", "Y_[PSI_NHC_TREND_PERC5]", "Y_[PSI_NHC_TREND_PERC95]"))
 for j in range(len(data_type)):
     for i in range(len(years[year_cut:])):
         data_file.write("{:<16}".format(data_type[j]))
         data_file.write("{:<24}".format(years[year_cut+i]))
         data_file.write("{:<32.8f}".format(psi_NHC_trends[j, year_cut-1+i, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_trends[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_trends[j, year_cut-1+i, 1]))
+        data_file.write("{:<32.8f}".format(member_p5[j, year_cut-1+i]))
+        data_file.write("{:<32.8f}\n".format(member_p95[j, year_cut-1+i]))
 data_file.close()
 
 fig = plt.figure(figsize=(6 * 3 * 0.85, 4 * 5.5 * 0.85))
@@ -15175,31 +15247,35 @@ print(X)
 width = 0.4
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_average_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]", "Y_[PSI_NHC_TREND_AVG_RECON]", "Y_[PSI_NHC_TREND_SPR_RECON]"))
+member_rows = [1, 0, 5, 6, 7, 9, 8]
+for j, n_row in enumerate(member_rows):
+    p5, p95 = np.percentile(trends_psi_NHC_recon[:, n_row], [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[0, 1]))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[5, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[5, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[5, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[6, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[6, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[6, 1]))
     elif j == 4:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[7, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[7, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[7, 1]))
     elif j == 5:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[9, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[9, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[9, 1]))
     elif j == 6:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[8, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[8, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[8, 1]))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -15239,31 +15315,35 @@ ax.yaxis.grid(which='minor', color='grey', linestyle=':', linewidth=0.2)
 fig.savefig(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_average_"+reanalysis_mapping+".pdf", dpi=300)
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_reconstructed_average_mod_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]", "Y_[PSI_NHC_TREND_AVG_RECON]", "Y_[PSI_NHC_TREND_SPR_RECON]"))
+member_rows = [1, 0, 5, 6, 7, 9, 8]
+for j, n_row in enumerate(member_rows):
+    p5, p95 = np.percentile(trends_psi_NHC_recon_mod[:, n_row], [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed_mod[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed_mod[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[0, 1]))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[5, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed_mod[5, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[5, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[6, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed_mod[6, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[6, 1]))
     elif j == 4:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[7, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed_mod[7, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[7, 1]))
     elif j == 5:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[9, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed_mod[9, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[9, 1]))
     elif j == 6:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[8, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed_mod[8, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed_mod[8, 1]))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
@@ -15309,22 +15389,26 @@ print(X)
 width = 0.4
 
 data_file = open(directory_name+"/streamfunction_ERA5_analysis_observations_trend_1980_2024_NHC_reconstructed_average.txt", "w+")
-data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]"))
-for j in range(len(X)):
+data_file.write("{0:16}{1:16}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "X", "Y_[PSI_NHC_TREND_RECON]", "Y_[PSI_NHC_TREND_INT_RECON]", "Y_[PSI_NHC_TREND_AVG_RECON]", "Y_[PSI_NHC_TREND_SPR_RECON]"))
+member_rows = [1, 2, 0, 4]
+for j, n_row in enumerate(member_rows):
+    p5, p95 = np.percentile(trends_psi_NHC_recon[:, n_row], [5, 95])
     data_file.write("{:<16}".format(data_type[j]))
     data_file.write("{:<16}".format(X[j]))
     if j == 0:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[1, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[1, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[1, 1]))
     elif j == 1:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[2, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[2, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[2, 1]))
     elif j == 2:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[0, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[0, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[0, 1]))
     elif j == 3:
         data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[4, 0]))
-        data_file.write("{:<32.8f}\n".format(psi_NHC_average_trends_reconstructed[4, 1]))
+        data_file.write("{:<32.8f}".format(psi_NHC_average_trends_reconstructed[4, 1]))
+    data_file.write("{:<32.8f}".format(0.5*(p5 + p95)))
+    data_file.write("{:<32.8f}\n".format(0.5*(p95 - p5)))
 data_file.close()
 
 fig = plt.figure(figsize=fig_size_3)
