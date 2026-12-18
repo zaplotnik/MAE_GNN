@@ -333,7 +333,7 @@ print("End of reading and writing data: "+ctime())
 
 print(variable, quantity)
 
-data = "climate_model_observations_"+climate_model+"_meridional_wind_monthly_1979_2022.txt"
+data = "climate_model_observations_"+climate_model+"_meridional_wind_monthly_1979_2024.txt"
 
 print("Start of reading, computation and plotting data: "+ctime())
 
@@ -354,16 +354,16 @@ mer_wind_data.close()
 del _lat_
 gc.collect()
 
-latitude_modified = np.load("/home/pikovnik/doktorat/inkrementi_analize/latitude_increments.npy")
-longitude_modified = np.load("/home/pikovnik/doktorat/inkrementi_analize/longitude_increments.npy")
+latitude_modified = np.load("latitude_increments.npy")
+longitude_modified = np.load("longitude_increments.npy")
 
 data_type = "original"  # "absolute"
 print(data_type)
 
 all_values_yearly_zonally = np.zeros((46, 21, 192), dtype=np.float32)
 
-all_model_values_yearly_NHC_Voronoi = [[[] for k in range(21)] for j in range(2022-1979+1)]
-all_observations_yearly_NHC_Voronoi = [[[] for k in range(21)] for j in range(2022-1979+1)]
+all_model_values_yearly_NHC_Voronoi = [[[] for k in range(21)] for j in range(2024-1979+1)]
+all_observations_yearly_NHC_Voronoi = [[[] for k in range(21)] for j in range(2024-1979+1)]
 
 pressure_levels = [1000, 925, 850, 700, 500, 400, 300, 250, 200, 150, 100, 70, 50, 30, 20, 10, 7, 5, 3, 2, 1]
 
@@ -665,7 +665,7 @@ for k in range(len(df['YEAR'])):
 
 years = [1979+i for i in range(46)]
 
-np.save(variable+"_"+climate_model+"_number_of_values_time_series_1979_2022_"+area_name+"_observation_space", all_values_yearly_zonally)
+np.save(variable+"_"+climate_model+"_number_of_values_time_series_1979_2024_"+area_name+"_observation_space", all_values_yearly_zonally)
 
 if variable == "meridional_wind":
     averaged_model_values_yearly_NHC_Voronoi = np.zeros((len(pressure_levels), len(years)), dtype=np.float32)

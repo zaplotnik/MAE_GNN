@@ -101,8 +101,10 @@ STEP 4:	INTERPOLATE REANALYSES (AND CLIMATE MODEL) MONTHLY MEAN DATA TO A REDUCE
 		- climate_model = CESM2
 
 STEP 5: MAKE TRAINING AND RECONSTRUCTIONS
-	
-	Run script ...
+
+	Training, reconstruction and bootstrapping are done with the script 'mae_vscaled_script.py' in
+	the repository root. The preparation of its inputs (from the outputs of STEPS 1-3) and the
+	exact commands are described in Steps 3-5 of the README.md file in the repository root.
 
 STEP 6: COMPUTE AND PLOT RESULTS FOR EACH VERSION OF RECONSTRUCTION
 	

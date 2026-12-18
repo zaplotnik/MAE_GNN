@@ -112,9 +112,7 @@ Follow STEPS 1–3 of the HC instructions, run in `Hadley_cell_analysis/`. They 
 - `climate_model_observations_CESM2_meridional_wind_monthly_1979_2024.txt`: CESM2 at the stations.
 - `meridional_wind_{RE}_analysis_1979_2024_monthly_means.npy`, `{RE}_latitudes.npy` and `{RE}_longitudes.npy`: monthly means on the native regular grid, 13 levels. For CESM2 the file is `meridional_wind_CESM2_1979_2024_monthly_means.npy` (no `_analysis`).
 
-Notes on the CESM2 parts of these steps:
-- `preparing_grib_N80_data.py` (STEP 3) processes CESM2 first, so it needs the two CESM2 files from STEP 0 even if you do not use CESM2.
-- `interpolation_CESM2_observation_locations_2024.py` (STEP 2) writes the text file above by line 330 ("End of reading and writing data"). The rest of the script is a diagnostic that Steps 3–6 do not use. It stops with an error unless line 336 (input file name ending in `_1979_2022.txt`) and lines 357–358 (absolute paths to `latitude_increments.npy` and `longitude_increments.npy` from STEP 1) are adjusted.
+`preparing_grib_N80_data.py` (STEP 3) processes CESM2 first, so it needs the two CESM2 files from STEP 0 even if you do not use CESM2.
 
 Copy the ERA5 text file to `inputs/`. Copy the other text files and the `.npy` files to `inputs_vscaled_3d2/`.
 
