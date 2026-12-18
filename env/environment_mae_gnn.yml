@@ -1,0 +1,39 @@
+# Conda environment for the MAE-GNN reconstructions and the Hadley-cell analysis.
+#
+#   conda env create -f env/environment_mae_gnn.yml
+#   conda activate mae_gnn
+#
+# Versions are pinned to those used for the paper (PyTorch 2.5.1, PyTorch Geometric 2.6.1,
+# NumPy 2.2.5, SciPy 1.15.2, scikit-learn 1.6.1). All packages come from conda-forge;
+# the solver picks a CUDA-enabled PyTorch build that matches the local NVIDIA driver.
+# Tested to solve on Linux x86-64 with conda 24.9 (libmamba solver).
+#
+# env/environment.yml is the exact export of the environment used only to download
+# ERA5 from the Copernicus Climate Data Store (data/cds_request.py, data/read_data.py).
+name: mae_gnn
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  # model training / reconstruction (mae_vscaled_script.py)
+  - pytorch=2.5.1=*cuda*
+  - pytorch_geometric=2.6.1
+  - numpy=2.2.5
+  - scipy=1.15.2
+  - scikit-learn=1.6.1
+  - pandas=2.3.0
+  - matplotlib=3.10.1
+  - cartopy=0.24.0
+  - shapely=2.1.0
+  - networkx=3.4.2
+  - python-dateutil
+  # data download and preprocessing (data/, Hadley_cell_analysis/ steps 0-4)
+  - xarray
+  - cfgrib
+  - eccodes
+  - python-eccodes
+  - netcdf4
+  - cdsapi
+  # Hadley-cell analysis and figures (Hadley_cell_analysis/ steps 6-9)
+  - pymannkendall
+  - pygplates
