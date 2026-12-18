@@ -4,6 +4,8 @@ Code for the MAE-GNN reconstructions of meridional wind from radiosonde observat
 
 > Pikovnik, M. and Zaplotnik, Ž. (2026): *Radiosonde-constrained reconstructions reveal a weakening Northern Hadley circulation.* [arXiv:2503.05331](https://arxiv.org/abs/2503.05331)
 
+The manuscript is in review in Nature Communications.
+
 Contacts:
 - MAE-GNN training and reconstructions: Žiga Zaplotnik, ziga.zaplotnik@ecmwf.int
 - data preparation and Hadley-cell analysis: Matic Pikovnik, matic.pikovnik@fmf.uni-lj.si
@@ -35,7 +37,7 @@ A masked graph autoencoder learns to reconstruct the full field of monthly-mean 
 | `interpolate_and_rescale.py`, `read_radiosonde_and_rescale.py` | Build the model inputs for JRA-3Q, JRA-55, MERRA-2, NOAA-20CRv3 and CESM2 (Step 3). |
 | `Hadley_cell_analysis/` | Reanalysis and IGRA2 preprocessing, and the Hadley-cell analysis and figures. Step-by-step instructions are in `HC_weakening_instructions_for_results_recreation.txt`. |
 | `env/` | Conda environments (see [Installation](#installation)). |
-| `old/`, `test/`, `mae_vscaled.py`, `multiscale_graphs.py`, `interpolate_data.py`, `read_radiosonde_data_general.py` | Earlier versions and development tests. **Not needed to reproduce the paper.** |
+| `test/`, `mae_vscaled.py`, `multiscale_graphs.py`, `interpolate_data.py`, `read_radiosonde_data_general.py` | Earlier versions and development tests. **Not needed to reproduce the paper.** |
 | `mae_vscaled_psi_script.py` | Experimental follow-up (mass-balance loss). **Not used in the paper.** Its helper modules are not included. |
 
 ## Requirements
