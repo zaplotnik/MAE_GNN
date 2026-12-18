@@ -96,7 +96,7 @@ No preprocessed data are distributed with the repository, so Steps 1–3 have to
 
 ### Step 1: raw data
 
-- **Reanalyses and IGRA2 radiosondes.** Meridional wind from ERA5 (analysis and background), JRA-3Q, JRA-55, MERRA-2 and NOAA-20CRv3, and the IGRA2 monthly means `vwnd_00z-mly.txt` and `vwnd_12z-mly.txt`. The required file names and resolutions are listed under STEP 0 of the HC instructions. Put the files in `Hadley_cell_analysis/`.
+- **Reanalyses, CESM2 and IGRA2 radiosondes.** Meridional wind from ERA5 (analysis and background), JRA-3Q, JRA-55, MERRA-2 and NOAA-20CRv3, the CESM2 monthly means (`va_Amon_CESM2_historical_…` and `va_Amon_CESM2_ssp245_…`), and the IGRA2 monthly means `vwnd_00z-mly.txt` and `vwnd_12z-mly.txt`. The required file names and resolutions are listed under STEP 0 of the HC instructions. Put the files in `Hadley_cell_analysis/`.
 - **ERA5 on the N80 grid**, used for the grid definition and the ERA5 training data. Run the following from `data/` with a CDS account:
   ```bash
   cd data && python cds_request.py
@@ -109,7 +109,12 @@ No preprocessed data are distributed with the repository, so Steps 1–3 have to
 Follow STEPS 1–3 of the HC instructions, run in `Hadley_cell_analysis/`. They produce:
 - `observations_departures_increments_ERA5_meridional_wind_monthly_1979_2024.txt`: IGRA2 observation, ERA5 background and ERA5 analysis at each station.
 - `analysis_observations_{RE}_meridional_wind_monthly_{period}.txt` for RE = JRA3Q, JRA55, MERRA2 and NOAA_20CRv3: each reanalysis at the stations.
-- `meridional_wind_{RE}_analysis_1979_2024_monthly_means.npy`, `{RE}_latitudes.npy` and `{RE}_longitudes.npy`: monthly means on the native regular grid, 13 levels.
+- `climate_model_observations_CESM2_meridional_wind_monthly_1979_2024.txt`: CESM2 at the stations.
+- `meridional_wind_{RE}_analysis_1979_2024_monthly_means.npy`, `{RE}_latitudes.npy` and `{RE}_longitudes.npy`: monthly means on the native regular grid, 13 levels. For CESM2 the file is `meridional_wind_CESM2_1979_2024_monthly_means.npy` (no `_analysis`).
+
+Notes on the CESM2 parts of these steps:
+- `preparing_grib_N80_data.py` (STEP 3) processes CESM2 first, so it needs the two CESM2 files from STEP 0 even if you do not use CESM2.
+- `interpolation_CESM2_observation_locations_2024.py` (STEP 2) writes the text file above by line 330 ("End of reading and writing data"). The rest of the script is a diagnostic that Steps 3–6 do not use. It stops with an error unless line 336 (input file name ending in `_1979_2022.txt`) and lines 357–358 (absolute paths to `latitude_increments.npy` and `longitude_increments.npy` from STEP 1) are adjusted.
 
 Copy the ERA5 text file to `inputs/`. Copy the other text files and the `.npy` files to `inputs_vscaled_3d2/`.
 
@@ -148,18 +153,18 @@ cp inputs/masks.npy inputs_vscaled_3d2/
 This writes `mean_vwind_3d_ERA5.npy`, `std_vwind_3d_ERA5.npy` and the four rescaled arrays to `inputs_vscaled_3d2/`.
 
 **3d. Other reanalyses: JRA3Q, JRA55, MERRA2, NOAA_20CRv3 (and CESM2).** Repeat the following for each RE.
-1. `interpolate_and_rescale.py` loads `meridional_wind_{RE}_1979_2024_monthly_means.npy` (without `_analysis`), so first create a link with that name:
+1. `interpolate_and_rescale.py` loads `meridional_wind_{RE}_1979_2024_monthly_means.npy` (without `_analysis`), so for the reanalyses first create a link with that name (CESM2 already has it):
    ```bash
    cd inputs_vscaled_3d2
    ln -s meridional_wind_${RE}_analysis_1979_2024_monthly_means.npy meridional_wind_${RE}_1979_2024_monthly_means.npy
    cd ..
    ```
 2. In `interpolate_and_rescale.py`, set `reanalysis = "<RE>"` on line 57, then run `python interpolate_and_rescale.py`. This interpolates to N80 and writes `{RE}_values_N80.npy`, `mean_vwind_3d_{RE}.npy` and `std_vwind_3d_{RE}.npy`. For MERRA2 and CESM2 it also writes `masks_{RE}_orog.npy`, which masks nodes below the orography.
-3. In `read_radiosonde_and_rescale.py`, set `reanalysis = "<RE>"` on line 30, `filename = "analysis_observations_<RE>_meridional_wind_monthly_<period>.txt"` on line 31, and **`compute_mask = False`** on line 33. Then run `python read_radiosonde_and_rescale.py`, which writes `{RE}_an_values.npy`. `compute_mask = False` keeps the `masks.npy` from 3b; with `True`, `masks.npy` is regenerated from this reanalysis's station file.
+3. In `read_radiosonde_and_rescale.py`, set `reanalysis = "<RE>"` on line 30, `filename = "analysis_observations_<RE>_meridional_wind_monthly_<period>.txt"` on line 31 (for CESM2, `climate_model_observations_CESM2_meridional_wind_monthly_1979_2024.txt`), and **`compute_mask = False`** on line 33. Then run `python read_radiosonde_and_rescale.py`, which writes `{RE}_an_values.npy`. `compute_mask = False` keeps the `masks.npy` from 3b; with `True`, `masks.npy` is regenerated from this reanalysis's station file.
 
 Special cases:
 - **MERRA2.** Training on MERRA-2 also uses its own observation mask `masks_MERRA2.npy` (MERRA-2 starts in 1980). Create it with `read_radiosonde_data_merra2.py` (fix line 77, then run from the repository root) and copy `inputs/masks_MERRA2.npy` to `inputs_vscaled_3d2/`.
-- **CESM2.** In `inputs_vscaled_3d2/`, run `ln -s masks.npy masks_CESM2.npy`. The CESM2 source files (`meridional_wind_CESM2_1979_2024_monthly_means.npy`, `CESM2_latitudes.npy`, `CESM2_longitudes.npy` and `climate_model_observations_CESM2_meridional_wind_monthly_1979_2024.txt`) were extracted from the CESM2 output with code that is not part of this repository.
+- **CESM2.** In `inputs_vscaled_3d2/`, run `ln -s masks.npy masks_CESM2.npy`.
 
 `interpolate_and_rescale.py` and `read_radiosonde_and_rescale.py` are a refactoring of the two-stage pipeline used for the paper (`interpolate_data.py` and `read_radiosonde_data_general.py`, followed by `rescale.py`). The rescaling arithmetic is the same.
 
@@ -201,14 +206,13 @@ python mae_vscaled_script.py --EXP_ID <EXP_ID> --REANALYSIS ERA5 --do_bootstrapp
 
 ### Step 6: Hadley-cell analysis and figures
 
-Follow STEPS 4 and 6–9 of the HC instructions, run in `Hadley_cell_analysis/`.
-- **Script name.** Where the HC instructions say `mae_vscaled_script_bootstrap.py`, the script is `mae_vscaled_script.py`.
-- **Input files.** The analysis scripts read the N80 files produced in STEP 4 from the working directory. They also read `ERA5_values_N80.npy`; copy or link it from `inputs_vscaled_3d2/`.
+Follow STEP 4 and STEPS 6–11 (including 7a, 9a and 11a) of the HC instructions, run in `Hadley_cell_analysis/`. STEP 5 of the HC instructions corresponds to Steps 4–5 of this README.
+- **Input files.** The analysis scripts read the N80 files produced in STEP 4 from the working directory. For CESM2, run `N80_interpolation.py` with line 5 uncommented (`data_source = "climate model"`). The analysis scripts also read `ERA5_values_N80.npy`; copy or link it from `inputs_vscaled_3d2/`.
 - **Outputs path.** Set `source + outputs` so that it points to the `outputs/` directory of Step 5.
 - **Order of the steps.**
   1. Run `reconstructions_plotting_N80_2024_versions.py` once per member (STEP 6). It classifies each reconstruction and writes `{RE}_trained_v{N}/`.
-  2. `reconstructions_plotting_N80_2024_averaged.py` (STEP 7) then averages the good members over `version_start`–`version_end`.
-  3. STEPS 8–9 do the same for the bootstrapping outputs. These scripts expect `seedNone` and `reflevel4` in the directory names.
+  2. `reconstructions_plotting_N80_2024_averaged.py` (STEP 7) then averages the good members over `version_start`–`version_end`. `…_averaged_mod.py` (STEP 7a) repeats this with stricter criteria for the closure of the Hadley circulation.
+  3. STEPS 8–9a do the same for the bootstrapping outputs, and STEPS 10–11a for the Indo-Pacific bootstrapping (`--indopac_amp 10`). These scripts expect `seedNone`, `reflevel4` and, for STEPS 10–11a, `_indopac10` in the directory names.
 
 ## Pretrained models and paper ensembles
 
@@ -235,5 +239,4 @@ The paper uses the following ensembles. The versions are the numbers passed to t
 
 - **Hard-coded paths and settings.** Several paths are hard-coded (see [Paths to set](#paths-to-set-before-running)). Preprocessing settings are module-level variables at the top of each script, not command-line options.
 - **GPU only.** `mae_vscaled_script.py` needs a CUDA GPU: the CPU fall-back mentioned in `--help` fails at line 273. `--do_testing` has no effect (it is reset on line 48).
-- **CESM2.** The extraction of the CESM2 source files and the CESM2-specific analysis are not included.
 - **Bootstrapping.** The bootstrap experiments in the paper were run with `--seed None`, so the removed station sets are not bit-reproducible. Use `--seed` for reproducible draws.
