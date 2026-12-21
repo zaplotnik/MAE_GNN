@@ -1956,7 +1956,7 @@ plt.tight_layout()
 plt.savefig(directory_name+"/meridional_wind_ERA5_200hPa_300hPa_1980_2024_observations_reconstructed_cartopy.pdf", dpi=300)
 
 data_file = open(directory_name+"/meridional_wind_ERA5_700hPa_850hPa_stations_observations_1980_2024_cartopy.txt", "w+")
-data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_ERA5_LOWER]"))
+data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_LOWER_ERA5]"))
 for j in range(len(grid_lats)):
     data_file.write("{:<16.8f}".format(grid_lons_0[j]))
     data_file.write("{:<16.8f}".format(grid_lats[j]))
@@ -1999,6 +1999,14 @@ sub_plot.set_title(title, y=1.02)
 plt.tight_layout()
 plt.savefig(directory_name+"/meridional_wind_ERA5_700hPa_850hPa_stations_observations_1980_2024_cartopy.pdf", dpi=300)
 
+data_file = open(directory_name+"/meridional_wind_ERA5_700hPa_850hPa_1980_2024_cartopy.txt", "w+")
+data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_ERA5_LOWER]"))
+for j in range(len(grid_lats)):
+    data_file.write("{:<16.8f}".format(grid_lons_0[j]))
+    data_file.write("{:<16.8f}".format(grid_lats[j]))
+    data_file.write("{:<24.8f}\n".format(meridional_wind_ERA5_lower_1980_2024[j]))
+data_file.close()
+
 lon_west, lat_west, data_west = grid_lons_0[west_mask], grid_lats[west_mask], meridional_wind_ERA5_lower_1980_2024[west_mask]
 lon_east, lat_east, data_east = grid_lons_0[east_mask], grid_lats[east_mask], meridional_wind_ERA5_lower_1980_2024[east_mask]
 
@@ -2032,6 +2040,7 @@ if reanalysis_mapping == "MERRA2" or reanalysis_mapping == "CESM2":
     meridional_wind_an_ERA5_1980_2024_averaged_lower_mod = np.nan_to_num(meridional_wind_an_ERA5_1980_2024_averaged_lower)
 else:
     meridional_wind_an_ERA5_1980_2024_averaged_lower_mod = meridional_wind_an_ERA5_1980_2024_averaged_lower
+
 data_file = open(directory_name+"/meridional_wind_ERA5_700hPa_850hPa_1980_2024_analysis_reconstructed_cartopy.txt", "w+")
 data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_ERA5_LOWER]"))
 for j in range(len(grid_lats)):
@@ -2073,8 +2082,9 @@ if reanalysis_mapping == "MERRA2" or reanalysis_mapping == "CESM2":
     meridional_wind_obs_ERA5_1980_2024_averaged_lower_mod = np.nan_to_num(meridional_wind_obs_ERA5_1980_2024_averaged_lower)
 else:
     meridional_wind_obs_ERA5_1980_2024_averaged_lower_mod = meridional_wind_obs_ERA5_1980_2024_averaged_lower
+
 data_file = open(directory_name+"/meridional_wind_ERA5_700hPa_850hPa_1980_2024_observations_reconstructed_cartopy.txt", "w+")
-data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_ERA5_LOWER]"))
+data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_OBS_LOWER]"))
 for j in range(len(grid_lats)):
     data_file.write("{:<16.8f}".format(grid_lons_0[j]))
     data_file.write("{:<16.8f}".format(grid_lats[j]))
@@ -2205,6 +2215,7 @@ if reanalysis_mapping == "MERRA2" or reanalysis_mapping == "CESM2":
     ERA5_analysis_lower_difference_mod = np.nan_to_num(ERA5_analysis_lower_difference)
 else:
     ERA5_analysis_lower_difference_mod = ERA5_analysis_lower_difference
+
 data_file = open(directory_name+"/meridional_wind_ERA5_700hPa_850hPa_1980_2024_analysis_reconstructed_difference_cartopy.txt", "w+")
 data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_ERA5_LOWER_DIFF]"))
 for j in range(len(grid_lats)):
@@ -2246,6 +2257,7 @@ if reanalysis_mapping == "MERRA2" or reanalysis_mapping == "CESM2":
     ERA5_observations_lower_difference_mod = np.nan_to_num(ERA5_observations_lower_difference)
 else:
     ERA5_observations_lower_difference_mod = ERA5_observations_lower_difference
+
 data_file = open(directory_name+"/meridional_wind_ERA5_700hPa_850hPa_1980_2024_observations_reconstructed_difference_cartopy.txt", "w+")
 data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LON]", "Y_[LAT]", "Z_[V_OBS_LOWER_DIFF]"))
 for j in range(len(grid_lats)):
@@ -2917,7 +2929,7 @@ if distribution == True:
     data_file.write("{0:24}{1:16}\n".format("X_[NUM_OBS]", "Y_[LEVEL]"))
     for j in range(len(bin_labels[1:])):
         data_file.write("{:<24}".format(counts[j]))
-        data_file.write("{:<16}\n".format(bin_labels[1+j]))
+        data_file.write("{:<16}\n".format(str(int(bin_edges[j]))))
     data_file.close()
     plt.figure(figsize=fig_size_4)
     sub_plot = plt.subplot()
@@ -2962,7 +2974,7 @@ if distribution == True:
     data_file.write("{0:24}{1:16}\n".format("X_[NUM_OBS]", "Y_[LEVEL]"))
     for j in range(len(bin_labels[1:])):
         data_file.write("{:<24}".format(counts[j]))
-        data_file.write("{:<16}\n".format(bin_labels[1+j]))
+        data_file.write("{:<16}\n".format(str(int(bin_edges[j]))))
     data_file.close()
     plt.figure(figsize=fig_size_4)
     sub_plot = plt.subplot()
@@ -4008,7 +4020,7 @@ plt.savefig(directory_name+"/meridional_wind_ERA5_analysis_increments_1980_2024_
 cmap_two_way = cm.get_cmap('BrBG')
 
 data_file = open(directory_name+"/meridional_wind_ERA5_analysis_increments_1980_2024_zonally_averaged_original_space_mod.txt", "w+")
-data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[V_ERA5_RECON]"))
+data_file.write("{0:16}{1:16}{2:24}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[V_ERA5_ORIG]"))
 for k in range(len(grid_levels)):
     for i in range(len(unique_lats)):
         data_file.write("{:<16.8f}".format(unique_lats[i]))
@@ -8100,6 +8112,31 @@ rel_ci_ERA5_MAE_fullfield = 100.*10.*ci_psi500_ERA5_MAE_fullfield / np.mean(psi5
 print("mean psi500 [10^11 kg/s] | obs. stations:", np.round(np.mean(psi500_obs_stations), 3), "| obs. MAE stations:", np.round(np.mean(psi500_obs_MAE_stations), 3), "| obs. MAE full field:", np.round(np.mean(psi500_obs_MAE_fullfield), 3))
 print("mean psi500 [10^11 kg/s] | ERA5 full field:", np.round(np.mean(psi500_ERA5_fullfield), 3), "| ERA5 stations:", np.round(np.mean(psi500_ERA5_stations), 3), "| ERA5 MAE stations:", np.round(np.mean(psi500_ERA5_MAE_stations), 3), "| ERA5 MAE full field:", np.round(np.mean(psi500_ERA5_MAE_fullfield), 3))
 print("relative trends [% per decade] | obs.:", np.round(rel_obs, 2), np.round(rel_obs_MAE, 2), np.round(rel_obs_MAE_fullfield, 2), "| ERA5:", np.round(rel_ERA5_fullfield, 2), np.round(rel_ERA5, 2), np.round(rel_ERA5_MAE, 2), np.round(rel_ERA5_MAE_fullfield, 2))
+
+data_file = open(directory_name+"/three_step_trends_psi500_1980_2024_per_decade.txt", "w+")
+data_file.write("{0:36}{1:24}{2:24}\n".format("TYPE", "Y_[TREND]", "Y_[TREND_INT]"))
+data_file.write("{:<36}".format("PSI_500hPa_TREND_OBS_RAW"))
+data_file.write("{:<24.8f}".format(rel_obs))
+data_file.write("{:<24.8f}\n".format(rel_ci_obs))
+data_file.write("{:<36}".format("PSI_500hPa_TREND_OBS_RECON"))
+data_file.write("{:<24.8f}".format(rel_obs_MAE))
+data_file.write("{:<24.8f}\n".format(rel_ci_obs_MAE))
+data_file.write("{:<36}".format("PSI_500hPa_TREND_OBS_RECON_FULL"))
+data_file.write("{:<24.8f}".format(rel_obs_MAE_fullfield))
+data_file.write("{:<24.8f}\n".format(rel_ci_obs_MAE_fullfield))
+data_file.write("{:<36}".format("PSI_500hPa_TREND_ERA5_RAW_FULL"))
+data_file.write("{:<24.8f}".format(rel_ERA5_fullfield))
+data_file.write("{:<24.8f}\n".format(rel_ci_ERA5_fullfield))
+data_file.write("{:<36}".format("PSI_500hPa_TREND_ERA5_RAW"))
+data_file.write("{:<24.8f}".format(rel_ERA5))
+data_file.write("{:<24.8f}\n".format(rel_ci_ERA5))
+data_file.write("{:<36}".format("PSI_500hPa_TREND_ERA5_RECON"))
+data_file.write("{:<24.8f}".format(rel_ERA5_MAE))
+data_file.write("{:<24.8f}\n".format(rel_ci_ERA5_MAE))
+data_file.write("{:<36}".format("PSI_500hPa_TREND_ERA5_RECON_FULL"))
+data_file.write("{:<24.8f}".format(rel_ERA5_MAE_fullfield))
+data_file.write("{:<24.8f}\n".format(rel_ci_ERA5_MAE_fullfield))
+data_file.close()
 
 fig = plt.figure(figsize=fig_size_2)
 ax = fig.add_subplot(1,1,1)
@@ -12857,15 +12894,15 @@ member_p5_max_500hPa_mod = np.nanpercentile(trends_psi_NHC_max_500hPa_mod, 5, ax
 member_p95_max_500hPa_mod = np.nanpercentile(trends_psi_NHC_max_500hPa_mod, 95, axis=0)
 
 data_file = open(directory_name+"/streamfunction_analysis_observations_trend_1980_2024_NHC_max_500hPa_reconstructed_original_space_modified_start_year_"+reanalysis_mapping+".txt", "w+")
-data_file.write("{0:16}{1:24}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "TREND_END_YEAR", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]", "Y_[PSI_NHC_MAX_TREND_PERC5]", "Y_[PSI_NHC_MAX_TREND_PERC95]"))
+data_file.write("{0:16}{1:24}{2:32}{3:32}{4:32}{5:32}\n".format("DATA", "TREND_START_YEAR", "Y_[PSI_NHC_MAX_TREND]", "Y_[PSI_NHC_MAX_TREND_INT]", "Y_[PSI_NHC_MAX_TREND_PERC5]", "Y_[PSI_NHC_MAX_TREND_PERC95]"))
 for j in range(len(data_type)):
     for i in range(len(years[:start_year_cut])):
         data_file.write("{:<16}".format(data_type[j]))
         data_file.write("{:<24}".format(years[i]))
         data_file.write("{:<32.8f}".format(psi_NHC_trends_max_500hPa_mod[j, i, 0]))
         data_file.write("{:<32.8f}".format(psi_NHC_trends_max_500hPa_mod[j, i, 1]))
-        data_file.write("{:<32.8f}".format(member_p5_max_500hPa_mod[j, year_cut-1+i]))
-        data_file.write("{:<32.8f}\n".format(member_p95_max_500hPa_mod[j, year_cut-1+i]))
+        data_file.write("{:<32.8f}".format(member_p5_max_500hPa_mod[j, i]))
+        data_file.write("{:<32.8f}\n".format(member_p95_max_500hPa_mod[j, i]))
 data_file.close()
 
 fig = plt.figure(figsize=(6 * 3 * 0.85, 4 * 5.5 * 0.85))
@@ -16558,7 +16595,7 @@ for m in range(8):
         averaged_streamfunction_ai_reconstructed_10year = averaged_streamfunction_ai_reconstructed_10year/(10**11)
         averaged_streamfunction_an_reconstructed_10year = averaged_streamfunction_an_reconstructed_10year/(10**11)
     data_file = open(directory_name+"/streamfunction_{0}_analysis_increments_average_{1}_{2}_year_{3}.txt".format(reanalysis, int(years[5*m+1]), int(years[5*(m+1)]), area), "w+")
-    data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_TREND_ERA5_AI_ORIG]", "Z_[PSI_ERA5_AN_ORIG_CONT]"))
+    data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_ERA5_AI_ORIG]", "Z_[PSI_ERA5_AN_ORIG_CONT]"))
     for k in range(len(grid_levels_mod)):
         for i in range(len(unique_lats_tropics)):
             data_file.write("{:<16.8f}".format(unique_lats_tropics[i]))
@@ -16597,7 +16634,7 @@ for m in range(8):
     plt.tight_layout()
     plt.savefig(directory_name+"/streamfunction_{0}_analysis_increments_average_{1}_{2}_year_{3}.pdf".format(reanalysis, int(years[5*m+1]), int(years[5*(m+1)]), area), dpi=300)
     data_file = open(directory_name+"/streamfunction_{0}_analysis_increments_reconstruction_average_{1}_{2}_year_{3}.txt".format(reanalysis, int(years[5*m+1]), int(years[5*(m+1)]), area), "w+")
-    data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_TREND_ERA5_AI_RECON]", "Z_[PSI_ERA5_AN_RECON_CONT]"))
+    data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_ERA5_AI_RECON]", "Z_[PSI_ERA5_AN_RECON_CONT]"))
     for k in range(len(grid_levels_mod)):
         for i in range(len(unique_lats_tropics)):
             data_file.write("{:<16.8f}".format(unique_lats_tropics[i]))
@@ -16638,7 +16675,7 @@ for m in range(8):
 
     if m < 4:
         data_file = open(directory_name+"/streamfunction_{0}_analysis_increments_average_{1}_{2}_year_{3}.txt".format(reanalysis, int(years[10*m+1]), int(years[10*(m+1)]), area), "w+")
-        data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_TREND_ERA5_AI_ORIG]", "Z_[PSI_ERA5_AN_ORIG_CONT]"))
+        data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_ERA5_AI_ORIG]", "Z_[PSI_ERA5_AN_ORIG_CONT]"))
         for k in range(len(grid_levels_mod)):
             for i in range(len(unique_lats_tropics)):
                 data_file.write("{:<16.8f}".format(unique_lats_tropics[i]))
@@ -16677,7 +16714,7 @@ for m in range(8):
         plt.tight_layout()
         plt.savefig(directory_name+"/streamfunction_{0}_analysis_increments_average_{1}_{2}_year_{3}.pdf".format(reanalysis, int(years[10*m+1]), int(years[10*(m+1)]), area), dpi=300)
         data_file = open(directory_name+"/streamfunction_{0}_analysis_increments_reconstruction_average_{1}_{2}_year_{3}.txt".format(reanalysis, int(years[10*m+1]), int(years[10*(m+1)]), area), "w+")
-        data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_TREND_ERA5_AI_RECON]", "Z_[PSI_ERA5_AN_RECON_CONT]"))
+        data_file.write("{0:16}{1:16}{2:32}{3:32}\n".format("X_[LAT]", "Y_[LEVEL]", "Z_[PSI_ERA5_AI_RECON]", "Z_[PSI_ERA5_AN_RECON_CONT]"))
         for k in range(len(grid_levels_mod)):
             for i in range(len(unique_lats_tropics)):
                 data_file.write("{:<16.8f}".format(unique_lats_tropics[i]))
